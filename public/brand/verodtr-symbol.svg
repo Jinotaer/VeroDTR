@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>VeroDTR — Vero Wing-V</title>
+  <!-- Left descending V-pillar -->
+  <path
+    d="M 37 78 L 81 78 L 115 146 L 93 190 Z"
+    fill="#0B1221"
+  />
+  <!-- Right ascending verified wing -->
+  <path
+    d="M 105 198 L 149 198 L 219 58 L 175 58 Z"
+    fill="#2563EB"
+  />
+</svg>

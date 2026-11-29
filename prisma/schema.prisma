@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String   @id @default(cuid())
+  email            String   @unique
+  passwordHash     String
+  fullName         String
+  role             String   // STUDENT | SUPERVISOR | COORDINATOR
+  signatureDataUrl String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  studentProfile      StudentProfile?      @relation("StudentUser")
+  supervisedStudents  StudentProfile[]     @relation("SupervisorUser")
+  approvedAttendance  AttendanceLog[]      @relation("AttendanceApprover")
+  reviewedReports     NarrativeReport[]    @relation("ReportReviewer")
+  verifiedDocuments   ComplianceDocument[] @relation("DocumentVerifier")
+  createdActivities   Activity[]           @relation("ActivityCreator")
+  notifications       Notification[]
+}
+
+model HostCompany {
+  id              String   @id @default(cuid())
+  name            String
+  address         String
+  supervisorEmail String?
+  createdAt       DateTime @default(now())
+
+  students StudentProfile[]
+}
+
+model StudentProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  studentNumber String   @unique
+  course        String
+  section       String
+  requiredHours Int      @default(500)
+  companyId     String?
+  supervisorId  String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User         @relation("StudentUser", fields: [userId], references: [id], onDelete: Cascade)
+  company     HostCompany? @relation(fields: [companyId], references: [id])
+  supervisor  User?        @relation("SupervisorUser", fields: [supervisorId], references: [id])
+
+  attendanceLogs      AttendanceLog[]
+  dtrExportSnapshots  DtrExportSnapshot[]
+  narrativeReports    NarrativeReport[]
+  complianceDocuments ComplianceDocument[]
+}
+
+model AttendanceLog {
+  id                String    @id @default(cuid())
+  studentId         String
+  date              String    // YYYY-MM-DD
+  amIn              DateTime?
+  amOut             DateTime?
+  pmIn              DateTime?
+  pmOut             DateTime?
+  renderedMinutes   Int       @default(0)
+  undertimeMinutes  Int       @default(0)
+  taskNote          String?
+  latitude          Float?
+  longitude         Float?
+  evidencePath      String?
+  evidenceType      String?   // CAMERA | UPLOAD
+  evidenceHash      String?
+  status            String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  supervisorRemarks String?
+  approvedById      String?
+  approvedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  approvedBy User?          @relation("AttendanceApprover", fields: [approvedById], references: [id])
+
+  @@unique([studentId, date])
+  @@index([studentId, date])
+}
+
+model DtrExportSnapshot {
+  id               String   @id @default(cuid())
+  verificationCode String   @unique
+  studentId        String
+  month            String   // YYYY-MM
+  template         String   // CSC48 | SCHOOL
+  format           String   // PDF | XLSX
+  totalMinutes     Int
+  daysPresent      Int
+  approvedDays     Int
+  payloadHash      String
+  createdAt        DateTime @default(now())
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, month])
+}
+
+model Activity {
+  id                   String    @id @default(cuid())
+  title                String
+  instructions         String?
+  topic                String    @default("Weekly Reports")
+  reportType           String    @default("WEEKLY") // WEEKLY | MIDTERM | FINAL | GENERAL
+  weekNumber           Int?
+  points               Int       @default(100)
+  dueDate              DateTime?
+  allowLateSubmissions Boolean   @default(true)
+  status               String    @default("OPEN") // OPEN | CLOSED
+  createdById          String
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  createdBy   User              @relation("ActivityCreator", fields: [createdById], references: [id])
+  submissions NarrativeReport[]
+
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // ACTIVITY_POSTED | SUBMISSION_TURNED_IN | REPORT_GRADED | REVISION_REQUESTED
+  title     String
+  message   String
+  link      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+}
+
+model NarrativeReport {
+  id           String    @id @default(cuid())
+  studentId    String
+  activityId   String?
+  title        String
+  reportType   String    // WEEKLY | MIDTERM | FINAL | GENERAL
+  weekNumber   Int?
+  fileName     String
+  filePath     String
+  fileSize     Int
+  mimeType     String
+  summary      String?
+  status       String    @default("SUBMITTED") // SUBMITTED | NEEDS_REVISION | APPROVED
+  isLate       Boolean   @default(false)
+  turnedInAt   DateTime  @default(now())
+  feedback     String?
+  grade        Int?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  activity   Activity?      @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  reviewedBy User?          @relation("ReportReviewer", fields: [reviewedById], references: [id])
+
+  @@index([studentId])
+  @@index([activityId])
+}
+
+model ComplianceDocument {
+  id           String    @id @default(cuid())
+  studentId    String
+  docType      String    // MOA | ENDORSEMENT | RESUME | MEDICAL | CONSENT
+  fileName     String
+  filePath     String
+  fileSize     Int
+  mimeType     String
+  status       String    @default("UPLOADED") // UPLOADED | VERIFIED | REJECTED
+  remarks      String?
+  verifiedById String?
+  verifiedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  verifiedBy User?          @relation("DocumentVerifier", fields: [verifiedById], references: [id])
+
+  @@unique([studentId, docType])
+}
