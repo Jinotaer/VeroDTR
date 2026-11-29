@@ -49,6 +49,8 @@ interface ActivitySummary {
   allowLateSubmissions: boolean;
   status: string;
   createdByName: string;
+  cohortId?: string | null;
+  cohortName?: string;
   createdAt: string;
   turnedInCount: number;
   gradedCount: number;
@@ -113,6 +115,7 @@ export function CoordinatorActivitiesList() {
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
+  const [cohorts, setCohorts] = useState<Array<{ id: string; name: string; section: string }>>([]);
   const [form, setForm] = useState({
     title: "",
     topic: "Weekly Reports",
@@ -122,12 +125,19 @@ export function CoordinatorActivitiesList() {
     dueDate: "",
     instructions: "",
     allowLateSubmissions: true,
+    cohortId: "ALL",
   });
 
   const loadActivities = useCallback(async () => {
-    const res = await fetch("/api/activities", { cache: "no-store" });
-    if (res.ok) {
-      setActivities((await res.json()).activities || []);
+    const [actRes, cohRes] = await Promise.all([
+      fetch("/api/activities", { cache: "no-store" }),
+      fetch("/api/cohorts", { cache: "no-store" }),
+    ]);
+    if (actRes.ok) {
+      setActivities((await actRes.json()).activities || []);
+    }
+    if (cohRes.ok) {
+      setCohorts((await cohRes.json()).cohorts || []);
     }
   }, []);
 
@@ -152,6 +162,7 @@ export function CoordinatorActivitiesList() {
           dueDate: form.dueDate ? `${form.dueDate}T23:59:00` : null,
           instructions: form.instructions,
           allowLateSubmissions: form.allowLateSubmissions,
+          cohortId: form.cohortId === "ALL" ? null : form.cohortId,
         }),
       });
       const data = await res.json();
@@ -160,7 +171,7 @@ export function CoordinatorActivitiesList() {
       } else {
         setNotice({
           type: "ok",
-          text: `Activity posted! ${data.notifiedStudentsCount} student${data.notifiedStudentsCount === 1 ? "" : "s"} notified.`,
+          text: `Submission bin posted! ${data.notifiedStudentsCount} student${data.notifiedStudentsCount === 1 ? "" : "s"} notified.`,
         });
         setCreateOpen(false);
         setForm({
@@ -172,6 +183,7 @@ export function CoordinatorActivitiesList() {
           dueDate: "",
           instructions: "",
           allowLateSubmissions: true,
+          cohortId: "ALL",
         });
         await loadActivities();
       }
@@ -403,6 +415,25 @@ export function CoordinatorActivitiesList() {
           </DialogHeader>
 
           <form onSubmit={handleCreate} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="act-cohort" className="text-xs font-medium text-neutral-700">
+                Target OJT Cohort
+              </Label>
+              <select
+                id="act-cohort"
+                value={form.cohortId}
+                onChange={(e) => setForm({ ...form, cohortId: e.target.value })}
+                className="flex h-10 w-full rounded-xl border border-neutral-200 bg-neutral-50/50 px-3 text-sm text-neutral-800 focus:bg-white focus:outline-none focus:border-blue-600"
+              >
+                <option value="ALL">All My Department Cohorts</option>
+                {cohorts.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.section})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="space-y-1.5">
               <Label htmlFor="act-title" className="text-xs font-medium text-neutral-700">
                 Title

@@ -11,9 +11,7 @@ export async function GET() {
   const where =
     user.role === "STUDENT" && user.studentProfile
       ? { studentId: user.studentProfile.id }
-      : user.role === "SUPERVISOR"
-      ? { student: { supervisorId: user.id } }
-      : {};
+      : { student: { coordinatorId: user.id } };
 
   const snapshots = await prisma.dtrExportSnapshot.findMany({
     where,

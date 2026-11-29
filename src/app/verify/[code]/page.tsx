@@ -18,7 +18,7 @@ export default async function VerifyDtrPage({
         include: {
           user: { select: { fullName: true } },
           company: true,
-          supervisor: { select: { fullName: true } },
+          coordinator: { select: { fullName: true, departmentName: true } },
           attendanceLogs: true,
         },
       },
@@ -108,9 +108,9 @@ export default async function VerifyDtrPage({
               </div>
             </div>
             <div>
-              <div className="text-xs font-medium text-slate-500">Industry Supervisor</div>
+              <div className="text-xs font-medium text-slate-500">OJT Coordinator</div>
               <div className="font-semibold text-slate-900 mt-0.5">
-                {snapshot.student.supervisor?.fullName || "Unassigned"}
+                {snapshot.student.coordinator?.fullName || snapshot.student.supervisorName || "Unassigned"}
               </div>
             </div>
           </div>

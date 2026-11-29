@@ -25,9 +25,19 @@ const DAILY_BARS = [
   { label: "Nov 18", height: 72, pending: true },
 ];
 
-export function HeroGadgetShowcase() {
+export function HeroGadgetShowcase({
+  variant = "hero",
+}: {
+  variant?: "hero" | "auth";
+}) {
   return (
-    <div className="relative mt-10 sm:mt-14 max-w-5xl mx-auto">
+    <div
+      className={
+        variant === "auth"
+          ? "relative w-full"
+          : "relative mt-10 sm:mt-14 max-w-5xl mx-auto"
+      }
+    >
       {/* Bottom-only clip stage with generous top/side breathing room so top bezels never clip */}
       <div className="relative pt-6 sm:pt-8 px-4 sm:px-8 h-[420px] sm:h-[465px] md:h-[485px] overflow-hidden">
         {/* LEFT BACK DEVICE — iPhone / Mobile Menu peeking behind on the left */}
@@ -92,7 +102,7 @@ export function HeroGadgetShowcase() {
             transformOrigin: "top center",
           }}
         >
-          <div className="rounded-[28px] sm:rounded-[34px] bg-slate-950 p-2 sm:p-3 ring-2 ring-slate-300/90 shadow-[-20px_18px_36px_-10px_rgba(15,23,42,0.18)]">
+          <div className="rounded-[28px] sm:rounded-[34px] bg-slate-950 p-2 sm:p-3 ring-2 ring-slate-300/90 shadow-none md:shadow-[-20px_18px_36px_-10px_rgba(15,23,42,0.18)]">
             <div className="rounded-[20px] sm:rounded-[24px] bg-[#F6F8FC] overflow-hidden text-left grid grid-cols-1 sm:grid-cols-12 min-h-[470px] sm:min-h-[510px] border border-slate-200/70">
               {/* Tablet Sidebar */}
               <div className="hidden sm:flex sm:col-span-3 flex-col justify-between p-3.5 border-r border-slate-200/70 bg-[#F6F8FC]">
@@ -364,11 +374,13 @@ export function HeroGadgetShowcase() {
           </div>
         </div>
 
-        {/* Soft bottom mist fade so both devices anchor cleanly into the bottom edge */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/75 to-transparent z-30"
-        />
+        {/* Soft bottom mist fade on hero (auth variant uses true CSS alpha mask-image) */}
+        {variant !== "auth" && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-16 z-30 bg-gradient-to-t from-white via-white/75 to-transparent"
+          />
+        )}
       </div>
     </div>
   );

@@ -11,7 +11,7 @@ export default async function CoordinatorLayout({ children }: { children: React.
   return (
     <AppShell
       user={{ fullName: user.fullName, email: user.email, role: user.role }}
-      subtitle="University OJT Coordinator & Administration"
+      subtitle={user.departmentName ? `${user.departmentName} · OJT Coordinator` : "Department OJT Coordinator"}
     >
       {children}
     </AppShell>

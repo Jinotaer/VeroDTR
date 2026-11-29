@@ -11,18 +11,15 @@ const updateStudentSchema = z.object({
 
 export async function GET() {
   const user = await getSessionUser();
-  if (!user || (user.role !== "COORDINATOR" && user.role !== "SUPERVISOR")) {
+  if (!user || user.role !== "COORDINATOR") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const where = user.role === "SUPERVISOR" ? { supervisorId: user.id } : {};
-
   const students = await prisma.studentProfile.findMany({
-    where,
+    where: { coordinatorId: user.id },
     include: {
       user: { select: { id: true, fullName: true, email: true } },
       company: true,
-      supervisor: { select: { id: true, fullName: true, email: true } },
       attendanceLogs: true,
       narrativeReports: { orderBy: { createdAt: "desc" } },
       complianceDocuments: true,
@@ -44,7 +41,7 @@ export async function GET() {
       section: s.section,
       requiredHours: s.requiredHours,
       companyName: s.company?.name || "Unassigned",
-      supervisorName: s.supervisor?.fullName || "Unassigned",
+      supervisorName: s.supervisorName || "On-site Supervisor",
       progress,
       pendingAttendanceCount,
       submittedReportsCount,

@@ -1,35 +1,69 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { AuthSplitShell } from "@/components/AuthSplitShell";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const ERROR_MESSAGES: Record<string, string> = {
+  google_not_configured:
+    "Google Sign-In needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in your .env file (redirect URI: /api/auth/google/callback).",
+  google_auth_cancelled: "Google Sign-In was cancelled. Please try again.",
+  google_email_unverified: "Your Google account email must be verified to sign up.",
+  google_auth_failed: "Could not complete Google Sign-Up. Please try again or register with email.",
+};
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [role, setRole] = useState<"STUDENT" | "COORDINATOR">("STUDENT");
+  const [inviteCode, setInviteCode] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [form, setForm] = useState({
+    idNumber: "",
     fullName: "",
     email: "",
     password: "",
-    role: "STUDENT",
-    studentNumber: "",
-    course: "BS Information Technology",
-    section: "BSIT 4-1",
-    requiredHours: "500",
+    confirmPassword: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const errCode = params.get("error");
+    if (code) {
+      setRole("STUDENT");
+      setInviteCode(code.toUpperCase());
+    }
+    if (errCode && ERROR_MESSAGES[errCode]) {
+      setError(ERROR_MESSAGES[errCode]);
+    }
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (form.password !== form.confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
     setLoading(true);
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          role,
+          fullName: form.fullName,
+          email: form.email,
+          password: form.password,
+          studentNumber: role === "STUDENT" ? form.idNumber : undefined,
+          inviteCode: role === "STUDENT" && inviteCode ? inviteCode : undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -46,139 +80,162 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#EBF3FF] via-[#F4F7FC] to-white flex items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white rounded-2xl border border-slate-200/80 shadow-[0_12px_36px_rgba(37,99,235,0.08)] p-6 sm:p-8">
-        <div className="flex items-center gap-2.5 mb-6">
-          <BrandLogo size={38} variant="tile" className="shadow-sm rounded-xl" />
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 leading-tight">Create VeroDTR Account</h1>
-            <p className="text-xs text-slate-500">Register as an OJT Student, Supervisor, or Coordinator</p>
-          </div>
+    <AuthSplitShell>
+      <div className="space-y-5">
+        {/* Heading */}
+        <div className="space-y-1">
+          <h2 className="text-[26px] font-bold tracking-[-0.02em] text-slate-950">
+            Create Account
+          </h2>
+          <p className="text-sm text-slate-500">
+            Get started with your VeroDTR account.
+          </p>
         </div>
 
+        {inviteCode && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200/80 text-xs text-blue-800">
+            Joining OJT Cohort with invite code{" "}
+            <code className="font-mono font-bold text-blue-900">{inviteCode}</code>
+          </div>
+        )}
+
         {error && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 leading-relaxed">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
-              <input
-                type="text"
-                required
-                value={form.fullName}
-                onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-                placeholder="Ana Marie Cruz"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Role</label>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {/* Compact Role Dropdown (hidden when joining via cohort invite link) */}
+          {!inviteCode && (
+            <div className="space-y-1.5">
+              <Label htmlFor="reg-role" className="text-xs font-semibold text-slate-800">
+                Account Role
+              </Label>
               <select
-                value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                id="reg-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as "STUDENT" | "COORDINATOR")}
+                className="flex h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
               >
-                <option value="STUDENT">OJT Student</option>
-                <option value="SUPERVISOR">Company Supervisor</option>
-                <option value="COORDINATOR">OJT Coordinator</option>
+                <option value="STUDENT">Student</option>
+                <option value="COORDINATOR">Coordinator</option>
               </select>
             </div>
+          )}
+
+          {/* 1. ID */}
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-id" className="text-xs font-semibold text-slate-800">
+              {role === "COORDINATOR" ? "Coordinator ID" : "Student ID"}
+            </Label>
+            <Input
+              id="reg-id"
+              type="text"
+              required
+              value={form.idNumber}
+              onChange={(e) => setForm({ ...form, idNumber: e.target.value })}
+              placeholder={role === "COORDINATOR" ? "e.g., P-101" : "e.g., 23********"}
+              className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600"
+            />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
-              <input
-                type="email"
-                required
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="ana@school.edu"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-              <input
-                type="password"
+          {/* 2. Full Name */}
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-name" className="text-xs font-semibold text-slate-800">
+              Full Name
+            </Label>
+            <Input
+              id="reg-name"
+              type="text"
+              required
+              value={form.fullName}
+              onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+              placeholder={role === "COORDINATOR" ? "e.g., Prof. Elena Reyes" : "e.g., Juan Dela Cruz"}
+              className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600"
+            />
+          </div>
+
+          {/* 3. Email */}
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-email" className="text-xs font-semibold text-slate-800">
+              Email Address
+            </Label>
+            <Input
+              id="reg-email"
+              type="email"
+              required
+              autoComplete="email"
+              value={form.email}
+              onChange={(e) => setForm({ ...form, email: e.target.value })}
+              placeholder="e.g., student@university.edu"
+              className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600"
+            />
+          </div>
+
+          {/* 4. Password */}
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-password" className="text-xs font-semibold text-slate-800">
+              Password
+            </Label>
+            <div className="relative">
+              <Input
+                id="reg-password"
+                type={showPassword ? "text" : "password"}
                 required
                 minLength={6}
+                autoComplete="new-password"
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="Min 6 characters"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600 pr-10"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
-          {form.role === "STUDENT" && (
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-              <p className="text-xs font-semibold text-slate-700">Student OJT Details</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Student Number</label>
-                  <input
-                    type="text"
-                    value={form.studentNumber}
-                    onChange={(e) => setForm({ ...form, studentNumber: e.target.value })}
-                    placeholder="2023-00501-MN-0"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Required OJT Hours</label>
-                  <input
-                    type="number"
-                    min={40}
-                    max={2000}
-                    value={form.requiredHours}
-                    onChange={(e) => setForm({ ...form, requiredHours: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Course</label>
-                  <input
-                    type="text"
-                    value={form.course}
-                    onChange={(e) => setForm({ ...form, course: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-600 mb-1">Section</label>
-                  <input
-                    type="text"
-                    value={form.section}
-                    onChange={(e) => setForm({ ...form, section: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
+          {/* 5. Confirm Password */}
+          <div className="space-y-1.5">
+            <Label htmlFor="reg-confirm-password" className="text-xs font-semibold text-slate-800">
+              Confirm Password
+            </Label>
+            <Input
+              id="reg-confirm-password"
+              type={showPassword ? "text" : "password"}
+              required
+              minLength={6}
+              autoComplete="new-password"
+              value={form.confirmPassword}
+              onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
+              placeholder="Re-enter password"
+              className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600"
+            />
+          </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-50 transition"
+            className="w-full h-11 rounded-full bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold transition shadow-[0_8px_20px_rgba(37,99,235,0.28)] disabled:opacity-60"
           >
-            {loading ? "Creating account..." : "Create account"}
+            {loading ? "Creating account..." : "Create Account"}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-500">
+        <p className="text-center text-xs text-slate-500">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-slate-900 hover:underline">
+          <Link href="/login" className="font-semibold text-blue-600 hover:underline">
             Sign in
           </Link>
         </p>
       </div>
-    </div>
+    </AuthSplitShell>
   );
 }

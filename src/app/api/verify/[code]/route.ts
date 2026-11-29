@@ -15,7 +15,7 @@ export async function GET(
         include: {
           user: { select: { fullName: true, email: true } },
           company: true,
-          supervisor: { select: { fullName: true } },
+          coordinator: { select: { fullName: true, departmentName: true } },
           attendanceLogs: true,
         },
       },
@@ -66,7 +66,8 @@ export async function GET(
         course: snapshot.student.course,
         section: snapshot.student.section,
         companyName: snapshot.student.company?.name || "Unassigned",
-        supervisorName: snapshot.student.supervisor?.fullName || "Unassigned",
+        coordinatorName: snapshot.student.coordinator?.fullName || "Unassigned",
+        supervisorName: snapshot.student.supervisorName || snapshot.student.coordinator?.fullName || "Unassigned",
       },
     },
   });

@@ -39,6 +39,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { CoordinatorOverviewCharts } from "@/components/CoordinatorOverviewCharts";
+import { CoordinatorInviteCard } from "@/components/CoordinatorInviteCard";
 
 export type CoordinatorSection = "overview" | "students" | "reports" | "compliance" | "audit";
 
@@ -295,6 +296,8 @@ export function CoordinatorDashboard({
             </div>
           </div>
 
+          <CoordinatorInviteCard />
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <Card className="border-neutral-200/80 shadow-none">
               <CardContent className="p-5">
@@ -504,6 +507,8 @@ export function CoordinatorDashboard({
                 )}
               </div>
             </div>
+
+            <CoordinatorInviteCard />
 
             <Card className="overflow-hidden border-neutral-200/80 shadow-none">
               <Table>

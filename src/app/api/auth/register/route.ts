@@ -2,16 +2,19 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { roleHomePath, setSessionCookie, UserRole } from "@/lib/auth";
+import { generateInviteCode, roleHomePath, setSessionCookie, UserRole } from "@/lib/auth";
 
 const registerSchema = z.object({
   fullName: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(6),
-  role: z.enum(["STUDENT", "SUPERVISOR", "COORDINATOR"]).default("STUDENT"),
+  role: z.enum(["STUDENT", "COORDINATOR"]).default("STUDENT"),
+  departmentName: z.string().max(120).optional(),
+  inviteCode: z.string().max(40).optional(),
   studentNumber: z.string().optional(),
   course: z.string().optional(),
   section: z.string().optional(),
+  supervisorName: z.string().max(120).optional(),
   requiredHours: z.coerce.number().int().min(40).max(2000).optional(),
 });
 
@@ -33,9 +36,59 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await bcrypt.hash(parsed.data.password, 10);
-
     const defaultCompany = await prisma.hostCompany.findFirst();
-    const defaultSupervisor = await prisma.user.findFirst({ where: { role: "SUPERVISOR" } });
+
+    let matchedCoordinatorId: string | null = null;
+    let matchedCohort: {
+      id: string;
+      name: string;
+      course: string;
+      section: string;
+      requiredHours: number;
+      coordinatorId: string;
+    } | null = null;
+
+    if (parsed.data.role === "STUDENT") {
+      if (parsed.data.inviteCode?.trim()) {
+        const code = parsed.data.inviteCode.trim().toUpperCase();
+        const cohort = await prisma.ojtCohort.findUnique({
+          where: { inviteCode: code },
+        });
+        if (cohort && cohort.status === "ACTIVE") {
+          matchedCohort = cohort;
+          matchedCoordinatorId = cohort.coordinatorId;
+        } else {
+          const coordinator = await prisma.user.findFirst({
+            where: { role: "COORDINATOR", inviteCode: code },
+            select: { id: true },
+          });
+          if (!coordinator) {
+            return NextResponse.json(
+              { error: `Invalid invite code "${code}". Ask your OJT Coordinator for a valid cohort code.` },
+              { status: 400 }
+            );
+          }
+          matchedCoordinatorId = coordinator.id;
+        }
+      } else {
+        // Auto-match any pending email invitation for this student's email
+        const pendingInvite = await prisma.cohortInvitation.findFirst({
+          where: { email, status: "PENDING", cohort: { status: "ACTIVE" } },
+          include: { cohort: true },
+          orderBy: { createdAt: "desc" },
+        });
+        if (pendingInvite) {
+          matchedCohort = pendingInvite.cohort;
+          matchedCoordinatorId = pendingInvite.cohort.coordinatorId;
+        }
+      }
+    }
+
+    let coordinatorInviteCode: string | null = null;
+    if (parsed.data.role === "COORDINATOR") {
+      const dept = parsed.data.departmentName?.trim() || "OJT Department";
+      coordinatorInviteCode = generateInviteCode(dept);
+    }
 
     const user = await prisma.user.create({
       data: {
@@ -43,6 +96,12 @@ export async function POST(request: Request) {
         fullName: parsed.data.fullName.trim(),
         passwordHash,
         role: parsed.data.role,
+        ...(parsed.data.role === "COORDINATOR"
+          ? {
+              departmentName: parsed.data.departmentName?.trim() || "OJT Department",
+              inviteCode: coordinatorInviteCode,
+            }
+          : {}),
         ...(parsed.data.role === "STUDENT"
           ? {
               studentProfile: {
@@ -50,17 +109,42 @@ export async function POST(request: Request) {
                   studentNumber:
                     parsed.data.studentNumber?.trim() ||
                     `OJT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
-                  course: parsed.data.course?.trim() || "BS Information Technology",
-                  section: parsed.data.section?.trim() || "4-A",
-                  requiredHours: parsed.data.requiredHours || 500,
+                  course: matchedCohort?.course || parsed.data.course?.trim() || "BS Information Technology",
+                  section: matchedCohort?.section || parsed.data.section?.trim() || "4-A",
+                  requiredHours: matchedCohort?.requiredHours ?? parsed.data.requiredHours ?? 0,
                   companyId: defaultCompany?.id ?? null,
-                  supervisorId: defaultSupervisor?.id ?? null,
+                  coordinatorId: matchedCoordinatorId,
+                  cohortId: matchedCohort?.id ?? null,
+                  supervisorName: parsed.data.supervisorName?.trim() || null,
                 },
               },
             }
           : {}),
       },
     });
+
+    if (matchedCohort) {
+      await prisma.cohortInvitation.updateMany({
+        where: { cohortId: matchedCohort.id, email, status: "PENDING" },
+        data: { status: "ACCEPTED", respondedAt: new Date() },
+      });
+    }
+
+    if (matchedCoordinatorId) {
+      await prisma.notification.create({
+        data: {
+          userId: matchedCoordinatorId,
+          type: "STUDENT_JOINED",
+          title: matchedCohort
+            ? `New Intern Joined ${matchedCohort.name}`
+            : `New Intern Joined: ${user.fullName}`,
+          message: matchedCohort
+            ? `${user.fullName} registered and enrolled in ${matchedCohort.name}.`
+            : `${user.fullName} registered and joined your department via invite code.`,
+          link: matchedCohort ? "/coordinator/cohorts" : "/coordinator/students",
+        },
+      });
+    }
 
     await setSessionCookie({
       userId: user.id,

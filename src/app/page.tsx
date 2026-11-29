@@ -358,7 +358,7 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
           {/* Student Card */}
           <div className="rounded-3xl bg-[#F8FAFF] border border-slate-200/80 p-7 flex flex-col justify-between gap-6">
             <div>
@@ -367,14 +367,14 @@ export default async function HomePage() {
               </div>
               <h3 className="mt-4 text-lg font-bold text-slate-950">OJT Student</h3>
               <p className="mt-1 text-xs text-slate-500">
-                Daily attendance, DTR exports, and narrative report turn-ins.
+                Join your college department via invite code, log live attendance, and export verified DTRs.
               </p>
               <ul className="mt-5 space-y-2.5 text-xs text-slate-600">
                 {[
-                  "4-punch AM/PM clock with auto-watermarked photo proof",
-                  "One-click CSC Form 48 PDF & Excel export with QR code",
-                  "Live hours charts & Projected Finish Date forecast",
-                  "Turn In & Unsubmit narrative reports + bell alerts",
+                  "Join your department workspace with a Coordinator invite code",
+                  "Live 1-Tap AM/PM punch with auto-watermarked photo proof",
+                  "One-click CSC Form 48 PDF & Excel export with SHA-256 QR",
+                  "Submit & revise narrative reports with live status notifications",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -391,7 +391,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          {/* Coordinator Highlighted Card (Soft Sky-Blue Wash like Relink Pro Card) */}
+          {/* Department Coordinator Highlighted Card */}
           <div className="rounded-3xl bg-gradient-to-b from-[#E8F2FF] to-[#F4F8FF] border border-blue-200 p-7 flex flex-col justify-between gap-6 shadow-[0_14px_34px_rgba(37,99,235,0.09)]">
             <div>
               <div className="flex items-center justify-between">
@@ -399,19 +399,19 @@ export default async function HomePage() {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-white text-blue-700 text-[11px] font-semibold border border-blue-100">
-                  Full Control
+                  Per-Department Control
                 </span>
               </div>
-              <h3 className="mt-4 text-lg font-bold text-slate-950">OJT Coordinator</h3>
+              <h3 className="mt-4 text-lg font-bold text-slate-950">Department OJT Coordinator</h3>
               <p className="mt-1 text-xs text-slate-600">
-                Cohort analytics, Classroom submission bins, and QR auditing.
+                Each college department manages its own interns, attendance approvals, and report grading.
               </p>
               <ul className="mt-5 space-y-2.5 text-xs text-slate-700">
                 {[
-                  "Create Narrative Report submission bins with due dates",
-                  "Full-page scrollable PDF, DOCX & TXT document viewer",
-                  "Cohort progress bar & report review donut charts",
-                  "Verify pre-OJT compliance docs & audit DTR QR hashes",
+                  "Unique Department Join Code & link to invite your college interns",
+                  "Approve LIVE PUNCH attendance proofs & review MANUAL requests",
+                  "Create Narrative Report bins & grade PDF/DOCX/TXT inline",
+                  "Embed DTR digital signature & audit SHA-256 QR snapshots",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -425,38 +425,6 @@ export default async function HomePage() {
               className="w-full py-2.5 rounded-full bg-blue-600 text-white text-center text-xs font-semibold hover:bg-blue-700 transition shadow-sm"
             >
               Open Coordinator Demo
-            </Link>
-          </div>
-
-          {/* Supervisor Card */}
-          <div className="rounded-3xl bg-[#F8FAFF] border border-slate-200/80 p-7 flex flex-col justify-between gap-6">
-            <div>
-              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-blue-600">
-                <Building2 className="w-5 h-5" />
-              </div>
-              <h3 className="mt-4 text-lg font-bold text-slate-950">Company Supervisor</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Fast attendance verification, photo proof review, and digital sign-off.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-xs text-slate-600">
-                {[
-                  "Review & approve/reject intern daily time records",
-                  "Inspect watermarked camera proof & GPS coordinates",
-                  "Draw digital signature once—embedded on official DTRs",
-                  "Monitor assigned interns' remaining hours at a glance",
-                ].map((line) => (
-                  <li key={line} className="flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <Link
-              href="/login"
-              className="w-full py-2.5 rounded-full border border-slate-200 bg-white text-center text-xs font-semibold text-slate-900 hover:bg-slate-50 transition"
-            >
-              Open Supervisor Demo
             </Link>
           </div>
         </div>

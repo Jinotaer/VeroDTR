@@ -11,6 +11,7 @@ const punchSchema = z.object({
   action: z.enum(["AM_IN", "AM_OUT", "PM_IN", "PM_OUT", "MANUAL"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   taskNote: z.string().max(1000).optional(),
+  manualReason: z.string().max(500).optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   evidenceDataUrl: z.string().max(4_000_000).optional(),
@@ -83,28 +84,10 @@ export async function GET(request: Request) {
     });
   }
 
-  if (user.role === "SUPERVISOR") {
-    const logs = await prisma.attendanceLog.findMany({
-      where: {
-        student: { supervisorId: user.id },
-        ...(studentIdParam ? { studentId: studentIdParam } : {}),
-        ...(month ? { date: { startsWith: month } } : {}),
-      },
-      include: {
-        student: {
-          include: {
-            user: { select: { fullName: true, email: true } },
-            company: true,
-          },
-        },
-      },
-      orderBy: [{ status: "asc" }, { date: "desc" }],
-    });
-    return NextResponse.json({ logs });
-  }
-
+  // Coordinator sees attendance logs only for students enrolled in their department
   const logs = await prisma.attendanceLog.findMany({
     where: {
+      student: { coordinatorId: user.id },
       ...(studentIdParam ? { studentId: studentIdParam } : {}),
       ...(month ? { date: { startsWith: month } } : {}),
     },
@@ -116,7 +99,7 @@ export async function GET(request: Request) {
         },
       },
     },
-    orderBy: { date: "desc" },
+    orderBy: [{ status: "asc" }, { date: "desc" }],
   });
 
   return NextResponse.json({ logs });
@@ -135,7 +118,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid attendance payload." }, { status: 400 });
     }
 
-    const date = parsed.data.date || todayDateString();
+    const isManual = parsed.data.action === "MANUAL";
+    if (isManual && (!parsed.data.manualReason || parsed.data.manualReason.trim().length < 5)) {
+      return NextResponse.json(
+        { error: "Please provide a short reason (at least 5 characters) for a manual attendance request." },
+        { status: 400 }
+      );
+    }
+
+    // Live punches are always locked to today's server date (cannot backdate)
+    const date = isManual ? parsed.data.date || todayDateString() : todayDateString();
     const now = new Date();
     const studentId = user.studentProfile.id;
 
@@ -150,6 +142,33 @@ export async function POST(request: Request) {
       );
     }
 
+    if (!isManual) {
+      if (parsed.data.action === "AM_IN" && existing?.amIn) {
+        return NextResponse.json(
+          { error: "AM Time In is already recorded. Use Manual Correction if you need an adjustment." },
+          { status: 409 }
+        );
+      }
+      if (parsed.data.action === "AM_OUT" && existing?.amOut) {
+        return NextResponse.json(
+          { error: "AM Time Out is already recorded. Use Manual Correction if you need an adjustment." },
+          { status: 409 }
+        );
+      }
+      if (parsed.data.action === "PM_IN" && existing?.pmIn) {
+        return NextResponse.json(
+          { error: "PM Time In is already recorded. Use Manual Correction if you need an adjustment." },
+          { status: 409 }
+        );
+      }
+      if (parsed.data.action === "PM_OUT" && existing?.pmOut) {
+        return NextResponse.json(
+          { error: "PM Time Out is already recorded. Use Manual Correction if you need an adjustment." },
+          { status: 409 }
+        );
+      }
+    }
+
     let amIn = existing?.amIn ?? null;
     let amOut = existing?.amOut ?? null;
     let pmIn = existing?.pmIn ?? null;
@@ -159,13 +178,18 @@ export async function POST(request: Request) {
     if (parsed.data.action === "AM_OUT") amOut = now;
     if (parsed.data.action === "PM_IN") pmIn = now;
     if (parsed.data.action === "PM_OUT") pmOut = now;
-    if (parsed.data.action === "MANUAL") {
+    if (isManual) {
       const toDate = (t?: string | null) => (t ? new Date(`${date}T${t}:00`) : null);
       if (parsed.data.amIn !== undefined) amIn = toDate(parsed.data.amIn);
       if (parsed.data.amOut !== undefined) amOut = toDate(parsed.data.amOut);
       if (parsed.data.pmIn !== undefined) pmIn = toDate(parsed.data.pmIn);
       if (parsed.data.pmOut !== undefined) pmOut = toDate(parsed.data.pmOut);
     }
+
+    const entryMode = isManual || existing?.entryMode === "MANUAL" ? "MANUAL" : "LIVE";
+    const manualReason = isManual
+      ? parsed.data.manualReason?.trim() || null
+      : existing?.manualReason ?? null;
 
     let evidencePath = existing?.evidencePath ?? null;
     let evidenceType = existing?.evidenceType ?? null;
@@ -202,6 +226,8 @@ export async function POST(request: Request) {
         evidencePath,
         evidenceType,
         evidenceHash,
+        entryMode,
+        manualReason,
         status: "PENDING",
       },
       create: {
@@ -219,6 +245,8 @@ export async function POST(request: Request) {
         evidencePath,
         evidenceType,
         evidenceHash,
+        entryMode,
+        manualReason,
         status: "PENDING",
       },
     });

@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     include: {
       user: true,
       company: true,
-      supervisor: true,
+      coordinator: true,
       attendanceLogs: true,
     },
   });
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Student not found." }, { status: 404 });
   }
 
-  if (user.role === "SUPERVISOR" && student.supervisorId !== user.id) {
+  if (user.role === "COORDINATOR" && student.coordinatorId !== user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -103,8 +103,9 @@ export async function GET(request: Request) {
     section: student.section,
     companyName: student.company?.name || "Unassigned Host Company",
     companyAddress: student.company?.address || "",
-    supervisorName: student.supervisor?.fullName || "Assigned Industry Supervisor",
-    supervisorSignatureDataUrl: student.supervisor?.signatureDataUrl ?? null,
+    supervisorName:
+      student.supervisorName || student.coordinator?.fullName || "Department OJT Coordinator",
+    supervisorSignatureDataUrl: student.coordinator?.signatureDataUrl ?? null,
     month,
     requiredHours: student.requiredHours,
     cumulativeMinutes,

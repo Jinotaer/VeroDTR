@@ -63,6 +63,8 @@ interface AttendanceLog {
   evidencePath?: string | null;
   evidenceType?: string | null;
   evidenceHash?: string | null;
+  entryMode?: string;
+  manualReason?: string | null;
   status: string;
   supervisorRemarks: string | null;
 }
@@ -175,6 +177,8 @@ export function StudentDashboard({
     requiredHours: number;
     companyName: string;
     supervisorName: string;
+    coordinatorName?: string | null;
+    departmentName?: string | null;
   } | null;
 }) {
   const now = new Date();
@@ -195,6 +199,15 @@ export function StudentDashboard({
   const [punching, setPunching] = useState<string | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [attendanceModalOpen, setAttendanceModalOpen] = useState(false);
+  const [attendanceTab, setAttendanceTab] = useState<"live" | "manual">("live");
+  const defaultToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const [manualDate, setManualDate] = useState(defaultToday);
+  const [manualAmIn, setManualAmIn] = useState("08:00");
+  const [manualAmOut, setManualAmOut] = useState("12:00");
+  const [manualPmIn, setManualPmIn] = useState("13:00");
+  const [manualPmOut, setManualPmOut] = useState("17:00");
+  const [manualReason, setManualReason] = useState("");
+  const [submittingManual, setSubmittingManual] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [capturedEvidence, setCapturedEvidence] = useState<CapturedEvidence | null>(null);
@@ -208,6 +221,103 @@ export function StudentDashboard({
   const [reportFile, setReportFile] = useState<File | null>(null);
   const [uploadingReport, setUploadingReport] = useState(false);
   const [uploadingDoc, setUploadingDoc] = useState<string | null>(null);
+  const [joinCodeInput, setJoinCodeInput] = useState("");
+  const [joiningDept, setJoiningDept] = useState(false);
+  const [pendingInvites, setPendingInvites] = useState<
+    Array<{
+      id: string;
+      cohortName: string;
+      course: string;
+      section: string;
+      academicTerm: string;
+      requiredHours: number;
+      coordinatorName: string;
+      departmentName: string;
+    }>
+  >([]);
+  const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
+  const [joinedCoordinator, setJoinedCoordinator] = useState<{
+    fullName: string;
+    departmentName: string;
+  } | null>(
+    studentProfile?.coordinatorName
+      ? {
+          fullName: studentProfile.coordinatorName,
+          departmentName: studentProfile.departmentName || "OJT Department",
+        }
+      : null
+  );
+
+  useEffect(() => {
+    fetch("/api/student/invitations")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.invitations) setPendingInvites(d.invitations);
+      })
+      .catch(() => {});
+  }, []);
+
+  async function handleRespondInvite(invitationId: string, action: "ACCEPT" | "DECLINE") {
+    setRespondingInviteId(invitationId);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/student/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ invitationId, action }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "Could not update invitation." });
+      } else {
+        setPendingInvites((prev) => prev.filter((i) => i.id !== invitationId));
+        if (action === "ACCEPT" && data.cohort) {
+          setJoinedCoordinator({
+            fullName: data.cohort.coordinatorName,
+            departmentName: data.cohort.departmentName,
+          });
+          setNotice({
+            type: "ok",
+            text: `Joined ${data.cohort.name}! You will now receive submission bins from ${data.cohort.coordinatorName}.`,
+          });
+          await loadData();
+        }
+      }
+    } finally {
+      setRespondingInviteId(null);
+    }
+  }
+
+  async function handleJoinDepartment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!joinCodeInput.trim()) return;
+    setJoiningDept(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/student/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ inviteCode: joinCodeInput.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "Could not join department." });
+      } else {
+        setJoinedCoordinator({
+          fullName: data.coordinator.fullName,
+          departmentName: data.coordinator.departmentName,
+        });
+        setJoinCodeInput("");
+        setNotice({
+          type: "ok",
+          text: `Joined ${data.coordinator.departmentName} (${data.coordinator.fullName})!`,
+        });
+        await loadData();
+      }
+    } finally {
+      setJoiningDept(false);
+    }
+  }
 
   const loadData = useCallback(async () => {
     const [attRes, repRes, snapRes, docRes] = await Promise.all([
@@ -290,6 +400,66 @@ export function StudentDashboard({
       setPunching(null);
     }
   }
+
+  async function handleManualSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (manualReason.trim().length < 5) {
+      setNotice({
+        type: "err",
+        text: "Please enter a brief reason (at least 5 characters) for your manual attendance request.",
+      });
+      return;
+    }
+    setSubmittingManual(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/attendance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "MANUAL",
+          date: manualDate,
+          amIn: manualAmIn || null,
+          amOut: manualAmOut || null,
+          pmIn: manualPmIn || null,
+          pmOut: manualPmOut || null,
+          manualReason: manualReason.trim(),
+          taskNote: taskNote.trim() || undefined,
+          evidenceDataUrl: capturedEvidence?.dataUrl,
+          evidenceType: capturedEvidence?.type,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "Could not submit manual attendance." });
+      } else {
+        setNotice({
+          type: "ok",
+          text: `Manual attendance request for ${manualDate} submitted (flagged as MANUAL ENTRY for supervisor review).`,
+        });
+        setManualReason("");
+        setCapturedEvidence(null);
+        setAttendanceModalOpen(false);
+        await loadData();
+      }
+    } finally {
+      setSubmittingManual(false);
+    }
+  }
+
+  const nextPunch: {
+    key: "AM_IN" | "AM_OUT" | "PM_IN" | "PM_OUT";
+    label: string;
+    short: string;
+  } | null = !todayLog?.amIn
+    ? { key: "AM_IN", label: "Clock In (AM)", short: "AM In" }
+    : !todayLog?.amOut
+    ? { key: "AM_OUT", label: "Clock Out (AM)", short: "AM Out" }
+    : !todayLog?.pmIn
+    ? { key: "PM_IN", label: "Clock In (PM)", short: "PM In" }
+    : !todayLog?.pmOut
+    ? { key: "PM_OUT", label: "Clock Out (PM)", short: "PM Out" }
+    : null;
 
   async function handleExport(format: "pdf" | "xlsx") {
     setExporting(format);
@@ -466,6 +636,84 @@ export function StudentDashboard({
 
       {section === "overview" && (
         <div className="space-y-6">
+          {/* Pending Email Cohort Invitations */}
+          {pendingInvites.length > 0 && (
+            <div className="space-y-2.5">
+              {pendingInvites.map((inv) => (
+                <Card
+                  key={inv.id}
+                  className="border-blue-300 bg-gradient-to-r from-[#DBEAFE]/70 via-[#EFF6FF] to-white shadow-none"
+                >
+                  <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-600 text-white">
+                          Cohort Invitation
+                        </span>
+                        <span className="text-xs font-medium text-blue-800">
+                          {inv.departmentName}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 text-sm font-bold text-slate-950">
+                        {inv.coordinatorName} invited you to join {inv.cohortName}
+                      </div>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        {inv.course} &middot; {inv.academicTerm} &middot; {inv.requiredHours} required OJT hours
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        size="sm"
+                        disabled={respondingInviteId === inv.id}
+                        onClick={() => handleRespondInvite(inv.id, "ACCEPT")}
+                        className="h-9 rounded-lg px-4"
+                      >
+                        {respondingInviteId === inv.id ? "Joining..." : "Accept & Join"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={respondingInviteId === inv.id}
+                        onClick={() => handleRespondInvite(inv.id, "DECLINE")}
+                        className="h-9 rounded-lg border-slate-200 bg-white text-slate-600"
+                      >
+                        Decline
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {!joinedCoordinator && (
+            <Card className="border-blue-200/90 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF] shadow-none">
+              <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-semibold text-slate-950">
+                    Join Your College Department
+                  </div>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Enter the invite code from your Department OJT Coordinator (e.g.{" "}
+                    <code className="font-mono font-semibold text-blue-700">CCS-2026-VERO</code>) to receive narrative report bins and attendance approvals.
+                  </p>
+                </div>
+                <form onSubmit={handleJoinDepartment} className="flex items-center gap-2 shrink-0">
+                  <Input
+                    value={joinCodeInput}
+                    onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                    placeholder="Enter join code..."
+                    className="w-44 h-9 font-mono uppercase bg-white border-blue-200"
+                    required
+                  />
+                  <Button type="submit" disabled={joiningDept} className="h-9 rounded-lg px-4">
+                    {joiningDept ? "Joining..." : "Join"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Clean Overview Header with Quick Actions */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -502,12 +750,18 @@ export function StudentDashboard({
                   <span className="text-base font-normal text-neutral-400 ml-1">hrs</span>
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-xs">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium tabular-nums">
-                    ↑ {progress?.completionPercent ?? 0}%
-                  </span>
-                  <span className="text-neutral-400">
-                    of {progress?.requiredHours ?? studentProfile?.requiredHours ?? 500} hrs
-                  </span>
+                  {(progress?.requiredHours ?? studentProfile?.requiredHours ?? 0) > 0 ? (
+                    <>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium tabular-nums">
+                        ↑ {progress?.completionPercent ?? 0}%
+                      </span>
+                      <span className="text-neutral-400">
+                        of {progress?.requiredHours ?? studentProfile?.requiredHours} hrs
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-neutral-400">Join a cohort to set goal</span>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -516,14 +770,30 @@ export function StudentDashboard({
               <CardContent className="p-5">
                 <div className="text-[13px] font-medium text-neutral-500">Remaining OJT Hours</div>
                 <div className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums text-neutral-950">
-                  {remainingHoursNum}
-                  <span className="text-base font-normal text-neutral-400 ml-1">hrs</span>
+                  {(progress?.requiredHours ?? studentProfile?.requiredHours ?? 0) > 0 ? (
+                    <>
+                      {remainingHoursNum}
+                      <span className="text-base font-normal text-neutral-400 ml-1">hrs</span>
+                    </>
+                  ) : (
+                    "—"
+                  )}
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-xs">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 font-medium tabular-nums">
-                    {progress?.estimatedWorkDaysLeft ?? 0} days
-                  </span>
-                  <span className="text-neutral-400">left at current pace</span>
+                  {(progress?.requiredHours ?? studentProfile?.requiredHours ?? 0) > 0 ? (
+                    progress && progress.daysLogged > 0 ? (
+                      <>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 font-medium tabular-nums">
+                          {progress.estimatedWorkDaysLeft} days
+                        </span>
+                        <span className="text-neutral-400">left at current pace</span>
+                      </>
+                    ) : (
+                      <span className="text-neutral-400">No shifts logged yet</span>
+                    )
+                  ) : (
+                    <span className="text-neutral-400">Waiting for cohort</span>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -541,10 +811,16 @@ export function StudentDashboard({
                     : "—"}
                 </div>
                 <div className="mt-3 flex items-center gap-2 text-xs">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium tabular-nums">
-                    {fmtHours(progress?.averageDailyMinutes ?? 480)}/day
-                  </span>
-                  <span className="text-neutral-400">average shift</span>
+                  {progress && progress.daysLogged > 0 ? (
+                    <>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium tabular-nums">
+                        {fmtHours(progress.averageDailyMinutes)}/day
+                      </span>
+                      <span className="text-neutral-400">average shift</span>
+                    </>
+                  ) : (
+                    <span className="text-neutral-400">Log your first shift</span>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -709,9 +985,15 @@ export function StudentDashboard({
                   onChange={(e) => setSelectedMonth(e.target.value)}
                   className="w-44 h-9 bg-white border-neutral-200 text-neutral-800"
                 />
-                <Button onClick={() => setAttendanceModalOpen(true)} className="h-9 rounded-lg px-4">
+                <Button
+                  onClick={() => {
+                    setAttendanceTab("live");
+                    setAttendanceModalOpen(true);
+                  }}
+                  className="h-9 rounded-lg px-4"
+                >
                   <Clock className="w-4 h-4" />
-                  Attendance
+                  {nextPunch ? nextPunch.label : "Attendance"}
                 </Button>
                 <Button
                   variant="outline"
@@ -723,6 +1005,96 @@ export function StudentDashboard({
                 </Button>
               </div>
             </div>
+
+            {/* Live 1-Tap Shift Banner Card */}
+            <Card className="border-blue-200/80 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF] shadow-none">
+              <CardContent className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div className="space-y-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                      Live Server Clock
+                    </span>
+                    <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
+                      {clockTime || "--:--:--"}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      &middot; Rendered today:{" "}
+                      <strong className="text-slate-900">{fmtHours(todayLog?.renderedMinutes ?? 0)}</strong>
+                    </span>
+                  </div>
+
+                  {/* 4-Step Shift Timeline */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(
+                      [
+                        { key: "AM_IN", label: "AM In", val: todayLog?.amIn },
+                        { key: "AM_OUT", label: "AM Out", val: todayLog?.amOut },
+                        { key: "PM_IN", label: "PM In", val: todayLog?.pmIn },
+                        { key: "PM_OUT", label: "PM Out", val: todayLog?.pmOut },
+                      ] as const
+                    ).map((step) => {
+                      const isDone = Boolean(step.val);
+                      const isNext = nextPunch?.key === step.key;
+                      return (
+                        <div
+                          key={step.key}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs ${
+                            isDone
+                              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                              : isNext
+                              ? "bg-blue-50 border-blue-300 text-blue-800 font-semibold"
+                              : "bg-white border-slate-200 text-slate-400"
+                          }`}
+                        >
+                          {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                          <span>{step.label}:</span>
+                          <span className="tabular-nums font-medium">
+                            {step.val ? fmtTime(step.val) : isNext ? "Next" : "—"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {todayLog?.status === "APPROVED" ? (
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      Today&apos;s shift approved &amp; locked
+                    </span>
+                  ) : nextPunch ? (
+                    <Button
+                      onClick={() => {
+                        setAttendanceTab("live");
+                        setAttendanceModalOpen(true);
+                      }}
+                      className="h-10 rounded-xl px-5 shadow-xs"
+                    >
+                      <Clock className="w-4 h-4" />
+                      {nextPunch.label}
+                    </Button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800">
+                      <CheckCircle2 className="w-4 h-4 text-blue-600" />
+                      All 4 punches logged today
+                    </span>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setAttendanceTab("manual");
+                      setAttendanceModalOpen(true);
+                    }}
+                    className="h-10 rounded-xl border-slate-200 text-slate-600 hover:text-slate-900"
+                  >
+                    Manual Correction
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
 
             {/* Full-Width Refined DTR Table */}
             <Card className="overflow-hidden border-neutral-200/80 shadow-none">
@@ -787,7 +1159,24 @@ export function StudentDashboard({
                                 {d.main}
                               </span>
                               <span className="text-xs text-neutral-400">{d.weekday}</span>
+                              {log.entryMode === "MANUAL" ? (
+                                <span
+                                  title={log.manualReason || "Manual correction request"}
+                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80"
+                                >
+                                  MANUAL
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                  LIVE
+                                </span>
+                              )}
                             </div>
+                            {log.manualReason && (
+                              <p className="text-[11px] text-amber-700/90 mt-0.5 max-w-[240px] truncate">
+                                Reason: {log.manualReason}
+                              </p>
+                            )}
                             {log.taskNote && (
                               <p className="text-xs text-neutral-400 mt-0.5 max-w-[220px] truncate xl:hidden">
                                 {log.taskNote}
@@ -872,124 +1261,302 @@ export function StudentDashboard({
 
       {(section === "overview" || section === "attendance") && (
         <>
-          {/* Polished Attendance Punch Modal */}
+          {/* Polished Attendance Punch & Manual Correction Modal */}
           <Dialog open={attendanceModalOpen} onOpenChange={setAttendanceModalOpen}>
-            <DialogContent>
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
               <DialogHeader className="pr-8">
                 <DialogTitle className="text-base font-semibold text-neutral-950">
                   Record Attendance
                 </DialogTitle>
                 <DialogDescription className="text-xs text-neutral-500">
-                  Tap a session below to log your live server timestamp.
+                  Use Live 1-Tap Punch for server-verified timestamps, or request a flagged manual correction for missed shifts.
                 </DialogDescription>
               </DialogHeader>
 
-              {/* Dedicated Live Clock Banner (never wraps) */}
-              <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 px-4 py-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-white border border-neutral-200/80 flex items-center justify-center text-neutral-700 shrink-0">
-                    <Clock className="w-4 h-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-neutral-400" />
-                      {new Date().toLocaleDateString("en-US", {
-                        weekday: "short",
-                        month: "short",
-                        day: "numeric",
-                      })}
+              {/* Mode Switcher: Live 1-Tap Punch vs Manual Correction */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => setAttendanceTab("live")}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                    attendanceTab === "live"
+                      ? "bg-white text-slate-950 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Live 1-Tap Punch
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAttendanceTab("manual")}
+                  className={`py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                    attendanceTab === "manual"
+                      ? "bg-white text-slate-950 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  Manual Correction
+                </button>
+              </div>
+
+              {attendanceTab === "live" ? (
+                <div className="space-y-4">
+                  {/* Dedicated Live Clock Banner */}
+                  <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 px-4 py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-8 h-8 rounded-lg bg-white border border-neutral-200/80 flex items-center justify-center text-blue-600 shrink-0">
+                        <Clock className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-neutral-500 flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-neutral-400" />
+                          {new Date().toLocaleDateString("en-US", {
+                            weekday: "short",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </div>
+                        <div className="text-xs text-neutral-500">
+                          Rendered today:{" "}
+                          <strong className="text-neutral-900 tabular-nums">
+                            {fmtHours(todayLog?.renderedMinutes ?? 0)}
+                          </strong>
+                        </div>
+                      </div>
                     </div>
-                    <div className="text-xs text-neutral-500">
-                      Rendered today:{" "}
-                      <strong className="text-neutral-900 tabular-nums">
-                        {fmtHours(todayLog?.renderedMinutes ?? 0)}
-                      </strong>
+                    <div className="text-right shrink-0">
+                      <div className="text-base font-semibold tracking-tight tabular-nums whitespace-nowrap text-neutral-950">
+                        {clockTime || "--:--:--"}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+                        <CheckCircle2 className="w-3 h-3" />
+                        {todayLog?.status === "APPROVED" ? "Approved & locked" : "Server time locked"}
+                      </span>
                     </div>
                   </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="text-base font-semibold tracking-tight tabular-nums whitespace-nowrap text-neutral-950">
-                    {clockTime || "--:--:--"}
+
+                  {/* 4-Step Shift Status Strip (Locked Once Recorded) */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        { key: "AM_IN", label: "AM Time In", val: todayLog?.amIn },
+                        { key: "AM_OUT", label: "AM Time Out", val: todayLog?.amOut },
+                        { key: "PM_IN", label: "PM Time In", val: todayLog?.pmIn },
+                        { key: "PM_OUT", label: "PM Time Out", val: todayLog?.pmOut },
+                      ] as const
+                    ).map((btn) => {
+                      const done = Boolean(btn.val);
+                      const isNext = nextPunch?.key === btn.key && todayLog?.status !== "APPROVED";
+                      return (
+                        <button
+                          key={btn.key}
+                          type="button"
+                          disabled={done || punching !== null || todayLog?.status === "APPROVED"}
+                          onClick={() => handlePunch(btn.key)}
+                          className={`p-3 rounded-xl border text-left transition-all ${
+                            done
+                              ? "bg-emerald-50/70 border-emerald-200/90 text-emerald-950 cursor-default"
+                              : isNext
+                              ? "bg-blue-50/70 border-blue-300 ring-1 ring-blue-500/20 text-blue-950 hover:bg-blue-50"
+                              : "bg-white border-neutral-200 hover:border-neutral-300 text-neutral-700"
+                          } disabled:opacity-75`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
+                              {btn.label}
+                            </span>
+                            {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                            {!done && isNext && (
+                              <span className="text-[10px] font-semibold text-blue-700">Next</span>
+                            )}
+                          </div>
+                          <div
+                            className={`mt-1 text-sm font-semibold tabular-nums ${
+                              done ? "text-emerald-800" : isNext ? "text-blue-700" : "text-neutral-500"
+                            }`}
+                          >
+                            {punching === btn.key
+                              ? "Locking time..."
+                              : btn.val
+                              ? fmtTime(btn.val)
+                              : todayLog?.status === "APPROVED"
+                              ? "Locked"
+                              : "Tap to Punch"}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                  {todayLog?.status === "APPROVED" && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
-                      <CheckCircle2 className="w-3 h-3" />
-                      Approved &amp; locked
-                    </span>
+
+                  {todayLog?.status === "APPROVED" ? (
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-800 flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>
+                        Today&apos;s attendance log has already been <strong>approved and locked</strong> by your supervisor.
+                      </span>
+                    </div>
+                  ) : (
+                    <>
+                      {/* Auto-Watermarked Photo Proof Capture */}
+                      <AttendanceEvidenceCapture
+                        studentLabel={
+                          studentProfile
+                            ? `${studentProfile.studentNumber} • ${studentProfile.companyName}`
+                            : "OJT Student"
+                        }
+                        value={capturedEvidence}
+                        onChange={setCapturedEvidence}
+                      />
+
+                      {/* Clean Accomplishment Note */}
+                      <div className="space-y-1.5">
+                        <Label htmlFor="modal-task-note" className="text-xs font-medium text-neutral-700">
+                          Daily Accomplishment Note <span className="text-neutral-400 font-normal">(optional)</span>
+                        </Label>
+                        <Textarea
+                          id="modal-task-note"
+                          rows={2}
+                          value={taskNote}
+                          onChange={(e) => setTaskNote(e.target.value)}
+                          placeholder="Briefly describe today's OJT tasks..."
+                          className="resize-none rounded-xl border-neutral-200 bg-neutral-50/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-neutral-900/10 focus-visible:border-neutral-400 shadow-none"
+                        />
+                      </div>
+
+                      {/* Primary Submit Punch Button at Bottom */}
+                      {nextPunch ? (
+                        <Button
+                          type="button"
+                          disabled={punching !== null}
+                          onClick={() => handlePunch(nextPunch.key)}
+                          className="w-full h-11 rounded-xl text-sm font-semibold shadow-xs"
+                        >
+                          <Clock className="w-4 h-4" />
+                          {punching === nextPunch.key
+                            ? `Submitting ${nextPunch.short}...`
+                            : `Submit ${nextPunch.label} (${clockTime || "Live"})`}
+                        </Button>
+                      ) : (
+                        <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-xs text-blue-800 flex items-center gap-2">
+                          <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
+                          <span>All 4 punches for today are recorded and pending supervisor approval.</span>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
-              </div>
+              ) : (
+                <form onSubmit={handleManualSubmit} className="space-y-4">
+                  {/* Amber Flagged Warning */}
+                  <div className="rounded-xl bg-amber-50 border border-amber-200/90 px-3.5 py-2.5 text-xs text-amber-900 flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <span>
+                      Use this only for missed punches, brownouts, or offline shifts. This log will be tagged{" "}
+                      <strong>MANUAL ENTRY</strong> for supervisor verification.
+                    </span>
+                  </div>
 
-              {/* 4-Punch Session Grid */}
-              <div className="grid grid-cols-2 gap-2.5">
-                {(
-                  [
-                    { key: "AM_IN", label: "AM Time In", val: todayLog?.amIn },
-                    { key: "AM_OUT", label: "AM Time Out", val: todayLog?.amOut },
-                    { key: "PM_IN", label: "PM Time In", val: todayLog?.pmIn },
-                    { key: "PM_OUT", label: "PM Time Out", val: todayLog?.pmOut },
-                  ] as const
-                ).map((btn) => {
-                  const done = Boolean(btn.val);
-                  return (
-                    <button
-                      key={btn.key}
-                      type="button"
-                      disabled={punching !== null || todayLog?.status === "APPROVED"}
-                      onClick={() => handlePunch(btn.key)}
-                      className={`p-3.5 rounded-xl border text-left transition-all ${
-                        done
-                          ? "bg-emerald-50/60 border-emerald-200/90 text-emerald-950"
-                          : "bg-white border-neutral-200 hover:border-neutral-400 hover:bg-neutral-50/70 text-neutral-900"
-                      } disabled:opacity-60 disabled:cursor-not-allowed`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
-                          {btn.label}
-                        </span>
-                        {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                      </div>
-                      <div
-                        className={`mt-1.5 text-sm font-semibold tabular-nums ${
-                          done ? "text-emerald-800" : "text-neutral-900"
-                        }`}
-                      >
-                        {punching === btn.key
-                          ? "Saving..."
-                          : btn.val
-                          ? fmtTime(btn.val)
-                          : "Punch Now"}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="manual-date" className="text-xs font-medium text-neutral-700">
+                      Shift Date
+                    </Label>
+                    <Input
+                      id="manual-date"
+                      type="date"
+                      required
+                      value={manualDate}
+                      onChange={(e) => setManualDate(e.target.value)}
+                      className="h-10 rounded-xl border-neutral-200 bg-neutral-50/50"
+                    />
+                  </div>
 
-              {/* Auto-Watermarked Photo Proof Capture */}
-              <AttendanceEvidenceCapture
-                studentLabel={
-                  studentProfile
-                    ? `${studentProfile.studentNumber} • ${studentProfile.companyName}`
-                    : "OJT Student"
-                }
-                value={capturedEvidence}
-                onChange={setCapturedEvidence}
-              />
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <Label htmlFor="manual-am-in" className="text-[11px] font-medium text-neutral-600">
+                        AM Time In
+                      </Label>
+                      <Input
+                        id="manual-am-in"
+                        type="time"
+                        value={manualAmIn}
+                        onChange={(e) => setManualAmIn(e.target.value)}
+                        className="h-9 rounded-xl border-neutral-200"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="manual-am-out" className="text-[11px] font-medium text-neutral-600">
+                        AM Time Out
+                      </Label>
+                      <Input
+                        id="manual-am-out"
+                        type="time"
+                        value={manualAmOut}
+                        onChange={(e) => setManualAmOut(e.target.value)}
+                        className="h-9 rounded-xl border-neutral-200"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="manual-pm-in" className="text-[11px] font-medium text-neutral-600">
+                        PM Time In
+                      </Label>
+                      <Input
+                        id="manual-pm-in"
+                        type="time"
+                        value={manualPmIn}
+                        onChange={(e) => setManualPmIn(e.target.value)}
+                        className="h-9 rounded-xl border-neutral-200"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="manual-pm-out" className="text-[11px] font-medium text-neutral-600">
+                        PM Time Out
+                      </Label>
+                      <Input
+                        id="manual-pm-out"
+                        type="time"
+                        value={manualPmOut}
+                        onChange={(e) => setManualPmOut(e.target.value)}
+                        className="h-9 rounded-xl border-neutral-200"
+                      />
+                    </div>
+                  </div>
 
-              {/* Clean Accomplishment Note */}
-              <div className="space-y-1.5">
-                <Label htmlFor="modal-task-note" className="text-xs font-medium text-neutral-700">
-                  Daily Accomplishment Note <span className="text-neutral-400 font-normal">(optional)</span>
-                </Label>
-                <Textarea
-                  id="modal-task-note"
-                  rows={2}
-                  value={taskNote}
-                  onChange={(e) => setTaskNote(e.target.value)}
-                  placeholder="Briefly describe today's OJT tasks..."
-                  className="resize-none rounded-xl border-neutral-200 bg-neutral-50/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-neutral-900/10 focus-visible:border-neutral-400 shadow-none"
-                />
-              </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="manual-reason" className="text-xs font-medium text-neutral-700">
+                      Reason for Manual Entry <span className="text-rose-500">*</span>
+                    </Label>
+                    <Textarea
+                      id="manual-reason"
+                      required
+                      rows={2}
+                      value={manualReason}
+                      onChange={(e) => setManualReason(e.target.value)}
+                      placeholder="e.g., No mobile signal at host office, or forgot to punch PM Time Out..."
+                      className="resize-none rounded-xl border-neutral-200 bg-neutral-50/50 focus-visible:bg-white shadow-none"
+                    />
+                  </div>
+
+                  <AttendanceEvidenceCapture
+                    studentLabel={
+                      studentProfile
+                        ? `${studentProfile.studentNumber} • ${studentProfile.companyName}`
+                        : "OJT Student"
+                    }
+                    value={capturedEvidence}
+                    onChange={setCapturedEvidence}
+                  />
+
+                  <Button
+                    type="submit"
+                    disabled={submittingManual}
+                    className="w-full h-10 rounded-xl bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    {submittingManual ? "Submitting Request..." : "Submit Flagged Manual Request"}
+                  </Button>
+                </form>
+              )}
             </DialogContent>
           </Dialog>
 

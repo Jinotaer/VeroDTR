@@ -17,9 +17,7 @@ export async function GET() {
   const where =
     user.role === "STUDENT" && user.studentProfile
       ? { studentId: user.studentProfile.id }
-      : user.role === "SUPERVISOR"
-      ? { student: { supervisorId: user.id } }
-      : {};
+      : { student: { coordinatorId: user.id } };
 
   const reports = await prisma.narrativeReport.findMany({
     where,

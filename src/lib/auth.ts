@@ -2,7 +2,25 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { prisma } from "./prisma";
 
-export type UserRole = "STUDENT" | "SUPERVISOR" | "COORDINATOR";
+export type UserRole = "STUDENT" | "COORDINATOR";
+
+export function generateInviteCode(departmentName?: string | null): string {
+  const prefix = (departmentName || "DEPT")
+    .replace(/[^A-Za-z\s]/g, "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 4) || "VERO";
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 4; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  const year = new Date().getFullYear();
+  return `${prefix}-${year}-${suffix}`;
+}
 
 export interface SessionPayload {
   userId: string;
@@ -71,12 +89,25 @@ export async function getSessionUser() {
       studentProfile: {
         include: {
           company: true,
-          supervisor: {
+          coordinator: {
             select: {
               id: true,
               fullName: true,
               email: true,
+              departmentName: true,
+              inviteCode: true,
               signatureDataUrl: true,
+            },
+          },
+          cohort: {
+            select: {
+              id: true,
+              name: true,
+              course: true,
+              section: true,
+              academicTerm: true,
+              requiredHours: true,
+              inviteCode: true,
             },
           },
         },
@@ -89,8 +120,6 @@ export async function getSessionUser() {
 
 export function roleHomePath(role: string): string {
   switch (role) {
-    case "SUPERVISOR":
-      return "/supervisor";
     case "COORDINATOR":
       return "/coordinator";
     default:

@@ -12,13 +12,17 @@ model User {
   email            String   @unique
   passwordHash     String
   fullName         String
-  role             String   // STUDENT | SUPERVISOR | COORDINATOR
+  role             String   // STUDENT | COORDINATOR
+  departmentName   String?
+  inviteCode       String?  @unique
   signatureDataUrl String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
   studentProfile      StudentProfile?      @relation("StudentUser")
-  supervisedStudents  StudentProfile[]     @relation("SupervisorUser")
+  coordinatedStudents StudentProfile[]     @relation("CoordinatorUser")
+  coordinatedCohorts  OjtCohort[]          @relation("CohortCoordinator")
+  sentInvitations     CohortInvitation[]   @relation("CohortInviter")
   approvedAttendance  AttendanceLog[]      @relation("AttendanceApprover")
   reviewedReports     NarrativeReport[]    @relation("ReportReviewer")
   verifiedDocuments   ComplianceDocument[] @relation("DocumentVerifier")
@@ -37,20 +41,23 @@ model HostCompany {
 }
 
 model StudentProfile {
-  id            String   @id @default(cuid())
-  userId        String   @unique
-  studentNumber String   @unique
-  course        String
-  section       String
-  requiredHours Int      @default(500)
-  companyId     String?
-  supervisorId  String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  studentNumber  String   @unique
+  course         String
+  section        String
+  requiredHours  Int      @default(0)
+  companyId      String?
+  coordinatorId  String?
+  cohortId       String?
+  supervisorName String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   user        User         @relation("StudentUser", fields: [userId], references: [id], onDelete: Cascade)
   company     HostCompany? @relation(fields: [companyId], references: [id])
-  supervisor  User?        @relation("SupervisorUser", fields: [supervisorId], references: [id])
+  coordinator User?        @relation("CoordinatorUser", fields: [coordinatorId], references: [id])
+  cohort      OjtCohort?   @relation(fields: [cohortId], references: [id], onDelete: SetNull)
 
   attendanceLogs      AttendanceLog[]
   dtrExportSnapshots  DtrExportSnapshot[]
@@ -74,6 +81,8 @@ model AttendanceLog {
   evidencePath      String?
   evidenceType      String?   // CAMERA | UPLOAD
   evidenceHash      String?
+  entryMode         String    @default("LIVE") // LIVE | MANUAL
+  manualReason      String?
   status            String    @default("PENDING") // PENDING | APPROVED | REJECTED
   supervisorRemarks String?
   approvedById      String?
@@ -118,13 +127,66 @@ model Activity {
   allowLateSubmissions Boolean   @default(true)
   status               String    @default("OPEN") // OPEN | CLOSED
   createdById          String
+  cohortId             String?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
   createdBy   User              @relation("ActivityCreator", fields: [createdById], references: [id])
+  cohort      OjtCohort?        @relation(fields: [cohortId], references: [id], onDelete: SetNull)
   submissions NarrativeReport[]
 
   @@index([createdAt])
+  @@index([cohortId])
+}
+
+model OjtCohort {
+  id            String   @id @default(cuid())
+  name          String
+  course        String
+  section       String
+  academicTerm  String
+  requiredHours Int      @default(500)
+  inviteCode    String   @unique
+  status        String   @default("ACTIVE") // ACTIVE | ARCHIVED
+  coordinatorId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  coordinator User               @relation("CohortCoordinator", fields: [coordinatorId], references: [id], onDelete: Cascade)
+  students    StudentProfile[]
+  activities  Activity[]
+  invitations CohortInvitation[]
+
+  @@index([coordinatorId])
+}
+
+model CohortInvitation {
+  id          String    @id @default(cuid())
+  cohortId    String
+  email       String
+  status      String    @default("PENDING") // PENDING | ACCEPTED | DECLINED | REVOKED
+  invitedById String
+  createdAt   DateTime  @default(now())
+  respondedAt DateTime?
+
+  cohort    OjtCohort @relation(fields: [cohortId], references: [id], onDelete: Cascade)
+  invitedBy User      @relation("CohortInviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@unique([cohortId, email])
+  @@index([email, status])
+}
+
+model PasswordResetCode {
+  id         String    @id @default(cuid())
+  email      String
+  codeHash   String
+  resetToken String?   @unique
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, usedAt])
 }
 
 model Notification {

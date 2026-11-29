@@ -57,20 +57,13 @@ const ROLE_CONFIG: Record<string, RoleConfig> = {
       { href: "/student/compliance", label: "Compliance Docs", icon: FolderCheck },
     ],
   },
-  SUPERVISOR: {
-    workspaceLabel: "Supervisor Portal",
-    links: [
-      { href: "/supervisor", label: "Overview", icon: Home },
-      { href: "/supervisor/approvals", label: "Approvals Queue", icon: CheckSquare },
-      { href: "/supervisor/interns", label: "Assigned Interns", icon: Users },
-      { href: "/supervisor/signature", label: "Digital Signature", icon: PenTool },
-    ],
-  },
   COORDINATOR: {
     workspaceLabel: "Coordinator Portal",
     links: [
       { href: "/coordinator", label: "Overview", icon: Home },
+      { href: "/coordinator/cohorts", label: "OJT Cohorts", icon: Users },
       { href: "/coordinator/students", label: "Students", icon: Users },
+      { href: "/coordinator/attendance", label: "Attendance Approvals", icon: CheckSquare },
       { href: "/coordinator/reports", label: "Narrative Reports", icon: FileText },
       { href: "/coordinator/compliance", label: "Compliance Docs", icon: FolderCheck },
       { href: "/coordinator/audit", label: "DTR QR Audit", icon: Shield },

@@ -26,7 +26,7 @@ export async function GET(
   if (user.role === "STUDENT" && log.student.userId !== user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (user.role === "SUPERVISOR" && log.student.supervisorId !== user.id) {
+  if (user.role === "COORDINATOR" && log.student.coordinatorId !== user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

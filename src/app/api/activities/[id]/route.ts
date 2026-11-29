@@ -67,8 +67,11 @@ export async function GET(
     });
   }
 
-  // Coordinator view: full roster with each student's submission state
+  // Coordinator view: roster scoped to target cohort (or all department students)
   const allStudents = await prisma.studentProfile.findMany({
+    where: activity.cohortId
+      ? { cohortId: activity.cohortId }
+      : { coordinatorId: user.id },
     include: {
       user: { select: { fullName: true, email: true } },
       company: { select: { name: true } },

@@ -48,8 +48,8 @@ export async function PATCH(
     return NextResponse.json({ log: updated });
   }
 
-  // SUPERVISOR or COORDINATOR
-  if (user.role === "SUPERVISOR" && existing.student.supervisorId !== user.id) {
+  // COORDINATOR (department-scoped)
+  if (user.role !== "COORDINATOR" || existing.student.coordinatorId !== user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

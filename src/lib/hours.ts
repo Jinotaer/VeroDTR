@@ -106,7 +106,8 @@ export function computeProgressSummary(
   requiredHours: number,
   referenceDate: Date = new Date()
 ): ProgressSummary {
-  const requiredMinutes = Math.max(1, requiredHours) * 60;
+  const safeRequiredHours = Math.max(0, requiredHours);
+  const requiredMinutes = safeRequiredHours * 60;
   const activeLogs = logs.filter((l) => l.status !== "REJECTED");
   const renderedMinutes = activeLogs.reduce((acc, l) => acc + l.renderedMinutes, 0);
   const approvedMinutes = activeLogs
@@ -116,33 +117,39 @@ export function computeProgressSummary(
     .filter((l) => l.status === "PENDING")
     .reduce((acc, l) => acc + l.renderedMinutes, 0);
 
-  const remainingMinutes = Math.max(0, requiredMinutes - renderedMinutes);
-  const completionPercent = Math.min(100, Math.round((renderedMinutes / requiredMinutes) * 1000) / 10);
+  const remainingMinutes =
+    requiredMinutes > 0 ? Math.max(0, requiredMinutes - renderedMinutes) : 0;
+  const completionPercent =
+    requiredMinutes > 0
+      ? Math.min(100, Math.round((renderedMinutes / requiredMinutes) * 1000) / 10)
+      : 0;
 
   const completedDays = activeLogs.filter((l) => l.renderedMinutes > 0);
   const daysLogged = completedDays.length;
   const averageDailyMinutes =
-    daysLogged > 0 ? Math.round(renderedMinutes / daysLogged) : 480;
+    daysLogged > 0 ? Math.round(renderedMinutes / daysLogged) : 0;
 
   const estimatedWorkDaysLeft =
-    remainingMinutes === 0
+    requiredMinutes === 0 || remainingMinutes === 0 || daysLogged === 0
       ? 0
       : Math.ceil(remainingMinutes / Math.max(60, averageDailyMinutes));
 
   let projectedFinishDate: string | null = null;
-  if (remainingMinutes === 0) {
-    projectedFinishDate = referenceDate.toISOString().slice(0, 10);
-  } else {
-    const finish = addBusinessDays(referenceDate, estimatedWorkDaysLeft);
-    projectedFinishDate = finish.toISOString().slice(0, 10);
+  if (requiredMinutes > 0 && daysLogged > 0) {
+    if (remainingMinutes === 0) {
+      projectedFinishDate = referenceDate.toISOString().slice(0, 10);
+    } else {
+      const finish = addBusinessDays(referenceDate, estimatedWorkDaysLeft);
+      projectedFinishDate = finish.toISOString().slice(0, 10);
+    }
   }
 
   return {
-    requiredHours,
+    requiredHours: safeRequiredHours,
     requiredMinutes,
-    renderedMinutes,
     approvedMinutes,
     pendingMinutes,
+    renderedMinutes,
     remainingMinutes,
     completionPercent,
     daysLogged,

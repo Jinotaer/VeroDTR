@@ -13,6 +13,7 @@ const createActivitySchema = z.object({
   points: z.coerce.number().int().min(0).max(1000).default(100),
   dueDate: z.string().optional().nullable(),
   allowLateSubmissions: z.boolean().default(true),
+  cohortId: z.string().optional().nullable(),
 });
 
 export async function GET() {
@@ -21,9 +22,24 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const activityWhere =
+    user.role === "STUDENT"
+      ? user.studentProfile?.coordinatorId
+        ? {
+            createdById: user.studentProfile.coordinatorId,
+            OR: [
+              { cohortId: null },
+              ...(user.studentProfile.cohortId ? [{ cohortId: user.studentProfile.cohortId }] : []),
+            ],
+          }
+        : { id: "__none__" }
+      : { createdById: user.id };
+
   const activities = await prisma.activity.findMany({
+    where: activityWhere,
     include: {
       createdBy: { select: { fullName: true } },
+      cohort: { select: { id: true, name: true, section: true } },
       submissions: {
         select: {
           id: true,
@@ -57,6 +73,7 @@ export async function GET() {
         allowLateSubmissions: a.allowLateSubmissions,
         status: a.status,
         createdByName: a.createdBy.fullName,
+        cohortName: a.cohort?.name ?? null,
         createdAt: a.createdAt,
         studentState,
         mySubmission,
@@ -65,9 +82,15 @@ export async function GET() {
     return NextResponse.json({ activities: mapped });
   }
 
-  // Coordinator / Supervisor view
-  const totalStudents = await prisma.studentProfile.count();
+  // Coordinator view (department & cohort scoped)
+  const deptStudents = await prisma.studentProfile.findMany({
+    where: { coordinatorId: user.id },
+    select: { id: true, cohortId: true },
+  });
   const mapped = activities.map((a) => {
+    const targetStudents = a.cohortId
+      ? deptStudents.filter((s) => s.cohortId === a.cohortId)
+      : deptStudents;
     const turnedInCount = a.submissions.length;
     const gradedCount = a.submissions.filter((s) => s.status === "APPROVED").length;
     const lateCount = a.submissions.filter((s) => s.isLate).length;
@@ -83,11 +106,13 @@ export async function GET() {
       allowLateSubmissions: a.allowLateSubmissions,
       status: a.status,
       createdByName: a.createdBy.fullName,
+      cohortId: a.cohortId,
+      cohortName: a.cohort?.name ?? "All Department Cohorts",
       createdAt: a.createdAt,
       turnedInCount,
       gradedCount,
       lateCount,
-      totalStudents,
+      totalStudents: targetStudents.length,
     };
   });
 
@@ -119,6 +144,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid due date format." }, { status: 400 });
     }
 
+    const targetCohortId =
+      parsed.data.cohortId && parsed.data.cohortId !== "ALL" ? parsed.data.cohortId : null;
+
+    if (targetCohortId) {
+      const cohort = await prisma.ojtCohort.findUnique({ where: { id: targetCohortId } });
+      if (!cohort || cohort.coordinatorId !== user.id) {
+        return NextResponse.json({ error: "Selected OJT Cohort not found." }, { status: 404 });
+      }
+    }
+
     const activity = await prisma.activity.create({
       data: {
         title: parsed.data.title.trim(),
@@ -131,12 +166,18 @@ export async function POST(request: Request) {
         allowLateSubmissions: parsed.data.allowLateSubmissions,
         status: "OPEN",
         createdById: user.id,
+        cohortId: targetCohortId,
       },
     });
 
-    // Notify all enrolled OJT students
+    // Notify students enrolled in the target cohort (or all department cohorts)
     const students = await prisma.user.findMany({
-      where: { role: "STUDENT" },
+      where: {
+        role: "STUDENT",
+        studentProfile: targetCohortId
+          ? { cohortId: targetCohortId }
+          : { coordinatorId: user.id },
+      },
       select: { id: true },
     });
 

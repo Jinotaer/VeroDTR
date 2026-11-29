@@ -28,7 +28,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Narrative report not found." }, { status: 404 });
   }
 
-  if (user.role === "SUPERVISOR" && existing.student.supervisorId !== user.id) {
+  if (user.role === "COORDINATOR" && existing.student.coordinatorId !== user.id) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

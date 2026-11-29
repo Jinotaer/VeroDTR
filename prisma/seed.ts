@@ -11,32 +11,88 @@ function makeDateTime(dateStr: string, timeStr: string): Date {
 }
 
 async function main() {
-  console.log("Seeding OJTTrack database...");
+  console.log("Seeding VeroDTR database...");
 
   const passwordHash = await bcrypt.hash("password123", 10);
 
-  // 1. Users
+  // 1. Department Coordinators & Students
   const coordinator = await prisma.user.upsert({
     where: { email: "coordinator@ojt.edu" },
-    update: {},
+    update: {
+      departmentName: "College of Computer Studies",
+      inviteCode: "CCS-2026-VERO",
+    },
     create: {
       email: "coordinator@ojt.edu",
       passwordHash,
       fullName: "Prof. Elena Reyes",
       role: "COORDINATOR",
+      departmentName: "College of Computer Studies",
+      inviteCode: "CCS-2026-VERO",
     },
   });
 
-  const supervisor = await prisma.user.upsert({
-    where: { email: "supervisor@company.com" },
-    update: {},
+  const ceCoordinator = await prisma.user.upsert({
+    where: { email: "ce.coordinator@ojt.edu" },
+    update: {
+      departmentName: "College of Engineering",
+      inviteCode: "COE-2026-VERO",
+    },
     create: {
-      email: "supervisor@company.com",
+      email: "ce.coordinator@ojt.edu",
       passwordHash,
-      fullName: "Engr. Marco Villanueva",
-      role: "SUPERVISOR",
+      fullName: "Engr. Carlo Mendoza",
+      role: "COORDINATOR",
+      departmentName: "College of Engineering",
+      inviteCode: "COE-2026-VERO",
     },
   });
+
+  // 1b. Sample OJT Cohorts
+  const bsitCohort = await prisma.ojtCohort.upsert({
+    where: { inviteCode: "BSIT41-VERO" },
+    update: { coordinatorId: coordinator.id },
+    create: {
+      name: "BSIT 4-1 OJT Batch",
+      course: "BS Information Technology",
+      section: "BSIT 4-1",
+      academicTerm: "1st Sem 2026–2027",
+      requiredHours: 500,
+      inviteCode: "BSIT41-VERO",
+      coordinatorId: coordinator.id,
+    },
+  });
+
+  const bscsCohort = await prisma.ojtCohort.upsert({
+    where: { inviteCode: "BSCS42-VERO" },
+    update: { coordinatorId: coordinator.id },
+    create: {
+      name: "BSCS 4-2 OJT Batch",
+      course: "BS Computer Science",
+      section: "BSCS 4-2",
+      academicTerm: "1st Sem 2026–2027",
+      requiredHours: 486,
+      inviteCode: "BSCS42-VERO",
+      coordinatorId: coordinator.id,
+    },
+  });
+
+  await prisma.ojtCohort.upsert({
+    where: { inviteCode: "BSCE4A-VERO" },
+    update: { coordinatorId: ceCoordinator.id },
+    create: {
+      name: "BSCE 4-A Practicum",
+      course: "BS Civil Engineering",
+      section: "BSCE 4-A",
+      academicTerm: "1st Sem 2026–2027",
+      requiredHours: 500,
+      inviteCode: "BSCE4A-VERO",
+      coordinatorId: ceCoordinator.id,
+    },
+  });
+
+  // Remove any legacy supervisor account if present
+  await prisma.user.deleteMany({ where: { role: "SUPERVISOR" } });
 
   const studentUser1 = await prisma.user.upsert({
     where: { email: "student@ojt.edu" },
@@ -69,15 +125,18 @@ async function main() {
       data: {
         name: "Acme Tech Solutions Inc.",
         address: "12F Ayala Tower, Makati City, Metro Manila",
-        supervisorEmail: "supervisor@company.com",
       },
     });
   }
 
-  // 3. Student Profiles
+  // 3. Student Profiles (enrolled under College of Computer Studies cohorts)
   const student1 = await prisma.studentProfile.upsert({
     where: { userId: studentUser1.id },
-    update: {},
+    update: {
+      coordinatorId: coordinator.id,
+      cohortId: bsitCohort.id,
+      supervisorName: "Engr. Marco Villanueva",
+    },
     create: {
       userId: studentUser1.id,
       studentNumber: "2023-00412-MN-0",
@@ -85,13 +144,19 @@ async function main() {
       section: "BSIT 4-1",
       requiredHours: 500,
       companyId: company.id,
-      supervisorId: supervisor.id,
+      coordinatorId: coordinator.id,
+      cohortId: bsitCohort.id,
+      supervisorName: "Engr. Marco Villanueva",
     },
   });
 
   const student2 = await prisma.studentProfile.upsert({
     where: { userId: studentUser2.id },
-    update: {},
+    update: {
+      coordinatorId: coordinator.id,
+      cohortId: bscsCohort.id,
+      supervisorName: "Engr. Marco Villanueva",
+    },
     create: {
       userId: studentUser2.id,
       studentNumber: "2023-00418-MN-0",
@@ -99,7 +164,9 @@ async function main() {
       section: "BSCS 4-2",
       requiredHours: 486,
       companyId: company.id,
-      supervisorId: supervisor.id,
+      coordinatorId: coordinator.id,
+      cohortId: bscsCohort.id,
+      supervisorName: "Engr. Marco Villanueva",
     },
   });
 
@@ -141,7 +208,7 @@ async function main() {
         undertimeMinutes: item.undertime,
         taskNote: item.note,
         status: item.status,
-        approvedById: item.status === "APPROVED" ? supervisor.id : null,
+        approvedById: item.status === "APPROVED" ? coordinator.id : null,
         approvedAt: item.status === "APPROVED" ? new Date() : null,
       },
     });
@@ -169,7 +236,7 @@ async function main() {
         undertimeMinutes: item.undertime,
         taskNote: "Frontend prototyping and usability testing with design team.",
         status: "APPROVED",
-        approvedById: supervisor.id,
+        approvedById: coordinator.id,
         approvedAt: new Date(),
       },
     });
@@ -299,7 +366,8 @@ async function main() {
   console.log("Seed complete!");
   console.log("Demo Accounts (password: password123):");
   console.log("  Student:     student@ojt.edu");
-  console.log("  Supervisor:  supervisor@company.com");
+  console.log("  Coordinator (CCS): coordinator@ojt.edu (Join Code: CCS-2026-VERO)");
+  console.log("  Coordinator (COE): ce.coordinator@ojt.edu (Join Code: COE-2026-VERO)");
   console.log("  Coordinator: coordinator@ojt.edu");
 }
 
