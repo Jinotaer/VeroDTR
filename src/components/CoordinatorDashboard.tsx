@@ -39,7 +39,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { CoordinatorOverviewCharts } from "@/components/CoordinatorOverviewCharts";
-import { CoordinatorInviteCard } from "@/components/CoordinatorInviteCard";
 import { useToast } from "@/components/ui/toast";
 
 export type CoordinatorSection = "overview" | "students" | "reports" | "compliance" | "audit";
@@ -284,10 +283,8 @@ export function CoordinatorDashboard({
             </div>
           </div>
 
-          <CoordinatorInviteCard />
-
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-neutral-200/80 shadow-none">
+            <Card className="border-neutral-200/80">
               <CardContent className="p-5">
                 <div className="text-[13px] font-medium text-neutral-500">Enrolled Students</div>
                 <div className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums text-neutral-950">
@@ -296,7 +293,7 @@ export function CoordinatorDashboard({
                 <div className="mt-3 text-xs text-neutral-400">Active OJT interns</div>
               </CardContent>
             </Card>
-            <Card className="border-neutral-200/80 shadow-none">
+            <Card className="border-neutral-200/80">
               <CardContent className="p-5">
                 <div className="text-[13px] font-medium text-neutral-500">Average Completion</div>
                 <div className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums text-neutral-950">
@@ -311,7 +308,7 @@ export function CoordinatorDashboard({
                 </div>
               </CardContent>
             </Card>
-            <Card className="border-neutral-200/80 shadow-none">
+            <Card className="border-neutral-200/80">
               <CardContent className="p-5">
                 <div className="text-[13px] font-medium text-neutral-500">Awaiting Review</div>
                 <div className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums text-neutral-950">
@@ -324,7 +321,7 @@ export function CoordinatorDashboard({
                 </div>
               </CardContent>
             </Card>
-            <Card className="border-neutral-200/80 shadow-none">
+            <Card className="border-neutral-200/80">
               <CardContent className="p-5">
                 <div className="text-[13px] font-medium text-neutral-500">Verifiable DTR Exports</div>
                 <div className="mt-2.5 text-3xl font-semibold tracking-tight tabular-nums text-neutral-950">
@@ -339,7 +336,7 @@ export function CoordinatorDashboard({
           <CoordinatorOverviewCharts students={students} reports={reports} />
 
           {/* Recent Submissions Table */}
-          <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+          <Card className="overflow-hidden border-neutral-200/80">
             <CardHeader className="border-b border-neutral-100 flex-row items-center justify-between space-y-0 py-4">
               <div>
                 <CardTitle className="text-[15px] font-semibold text-neutral-900">
@@ -481,7 +478,7 @@ export function CoordinatorDashboard({
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
                 placeholder="Search student, ID, or company..."
-                className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+                className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
               />
               {studentSearch && (
                 <button
@@ -494,7 +491,7 @@ export function CoordinatorDashboard({
               )}
             </div>
 
-            <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+            <Card className="overflow-hidden border-neutral-200/80">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -688,7 +685,7 @@ export function CoordinatorDashboard({
                         onChange={(e) => setReportSearch(e.target.value)}
                         placeholder="Search student, title, or file..."
                         aria-label="Search narrative reports"
-                        className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+                        className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
                       />
                       {reportSearch && (
                         <button
@@ -743,7 +740,7 @@ export function CoordinatorDashboard({
             })()}
 
             {/* Full-Width Clean Narrative Reports Table */}
-            <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+            <Card className="overflow-hidden border-neutral-200/80">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -934,7 +931,7 @@ export function CoordinatorDashboard({
             </p>
           </div>
 
-          <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+          <Card className="overflow-hidden border-neutral-200/80">
             <Table>
               <TableHeader>
                 <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -1108,7 +1105,7 @@ export function CoordinatorDashboard({
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
                   placeholder="Search DTR code or student..."
-                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
                 />
                 {auditSearch && (
                   <button
@@ -1122,7 +1119,7 @@ export function CoordinatorDashboard({
               </div>
             </div>
 
-            <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+            <Card className="overflow-hidden border-neutral-200/80">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">

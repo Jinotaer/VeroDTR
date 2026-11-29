@@ -48,11 +48,16 @@ model StudentProfile {
   section        String
   requiredHours  Int      @default(0)
   companyId      String?
-  coordinatorId  String?
-  cohortId       String?
-  supervisorName String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  coordinatorId      String?
+  cohortId           String?
+  supervisorName     String?
+  scheduleAmIn       String   @default("08:00") // 24h HH:mm
+  scheduleAmOut      String   @default("12:00")
+  schedulePmIn       String   @default("13:00")
+  schedulePmOut      String   @default("17:00")
+  scheduleConfigured Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   user        User         @relation("StudentUser", fields: [userId], references: [id], onDelete: Cascade)
   company     HostCompany? @relation(fields: [companyId], references: [id])
@@ -226,12 +231,27 @@ model NarrativeReport {
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  activity   Activity?      @relation(fields: [activityId], references: [id], onDelete: SetNull)
-  reviewedBy User?          @relation("ReportReviewer", fields: [reviewedById], references: [id])
+  student     StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  activity    Activity?          @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  reviewedBy  User?              @relation("ReportReviewer", fields: [reviewedById], references: [id])
+  attachments ReportAttachment[]
 
   @@index([studentId])
   @@index([activityId])
+}
+
+model ReportAttachment {
+  id        String   @id @default(cuid())
+  reportId  String
+  fileName  String
+  filePath  String
+  fileSize  Int
+  mimeType  String
+  createdAt DateTime @default(now())
+
+  report NarrativeReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
 }
 
 model ComplianceDocument {

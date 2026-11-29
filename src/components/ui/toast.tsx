@@ -73,13 +73,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div
               key={item.id}
               role="status"
-              className={`pointer-events-auto flex items-start gap-3 rounded-2xl bg-white px-4 py-3.5 border shadow-[0_14px_36px_rgba(15,23,42,0.13)] animate-in fade-in slide-in-from-bottom-3 duration-200 ${
-                isSuccess
-                  ? "border-emerald-200/90"
-                  : isError
-                  ? "border-rose-200/90"
-                  : "border-blue-200/90"
-              }`}
+              className="pointer-events-auto flex items-start gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-[0_14px_36px_rgba(15,23,42,0.14)] animate-in fade-in slide-in-from-bottom-3 duration-200"
             >
               <span
                 className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${

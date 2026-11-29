@@ -12,6 +12,7 @@ export default async function CoordinatorReportDetailPage({
   const report = await prisma.narrativeReport.findUnique({
     where: { id },
     include: {
+      attachments: { orderBy: { createdAt: "asc" } },
       student: {
         include: {
           user: { select: { fullName: true, email: true } },
@@ -35,6 +36,12 @@ export default async function CoordinatorReportDetailPage({
         weekNumber: report.weekNumber,
         fileName: report.fileName,
         fileSize: report.fileSize,
+        attachments: report.attachments.map((a) => ({
+          id: a.id,
+          fileName: a.fileName,
+          fileSize: a.fileSize,
+          mimeType: a.mimeType,
+        })),
         summary: report.summary,
         status: report.status,
         feedback: report.feedback,

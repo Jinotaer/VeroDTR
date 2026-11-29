@@ -301,7 +301,7 @@ export function CoordinatorCohorts() {
             value={cohortSearch}
             onChange={(e) => setCohortSearch(e.target.value)}
             placeholder="Search cohorts, courses, terms, or codes..."
-            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
           />
           {cohortSearch && (
             <button
@@ -343,7 +343,7 @@ export function CoordinatorCohorts() {
         return (
           <>
           {/* Desktop & Tablet Table View (Header always stays visible) */}
-          <Card className="hidden md:block overflow-hidden border-neutral-200/80 shadow-none">
+          <Card className="hidden md:block overflow-hidden border-neutral-200/80">
             <Table>
               <TableHeader>
                 <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -462,7 +462,7 @@ export function CoordinatorCohorts() {
           {/* Mobile-Only Cards View */}
           <div className="grid grid-cols-1 gap-4 md:hidden">
             {filteredCohorts.length === 0 ? (
-              <Card className="border-neutral-200/80 shadow-none">
+              <Card className="border-neutral-200/80">
                 <CardContent className="py-12 text-center text-sm text-neutral-500">
                   {cohortSearch.trim()
                     ? `No cohorts match "${cohortSearch.trim()}".`
@@ -478,7 +478,7 @@ export function CoordinatorCohorts() {
               return (
                 <Card
                   key={c.id}
-                  className="border-neutral-200/80 shadow-none hover:border-blue-300/80 transition flex flex-col justify-between overflow-hidden"
+                  className="border-neutral-200/80 hover:border-blue-300/80 transition flex flex-col justify-between overflow-hidden"
                 >
                   {/* Clean Royal-Blue Accent Header */}
                   <div className="px-5 pt-5 pb-4 bg-gradient-to-br from-[#EFF6FF] via-[#F8FAFF] to-white border-b border-neutral-100">

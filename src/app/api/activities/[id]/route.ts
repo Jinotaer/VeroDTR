@@ -28,6 +28,7 @@ export async function GET(
       createdBy: { select: { fullName: true, email: true } },
       submissions: {
         include: {
+          attachments: { orderBy: { createdAt: "asc" } },
           student: {
             include: {
               user: { select: { fullName: true, email: true } },
@@ -96,6 +97,12 @@ export async function GET(
             id: sub.id,
             fileName: sub.fileName,
             fileSize: sub.fileSize,
+            attachments: sub.attachments.map((a) => ({
+              id: a.id,
+              fileName: a.fileName,
+              fileSize: a.fileSize,
+              mimeType: a.mimeType,
+            })),
             summary: sub.summary,
             status: sub.status,
             isLate: sub.isLate,

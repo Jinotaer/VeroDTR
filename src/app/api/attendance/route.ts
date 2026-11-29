@@ -6,6 +6,11 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { calculateDayMinutes, computeProgressSummary } from "@/lib/hours";
+import {
+  computeExpectedDailyMinutes,
+  getPunchWindowStatus,
+  type ShiftSchedule,
+} from "@/lib/schedule";
 
 const punchSchema = z.object({
   action: z.enum(["AM_IN", "AM_OUT", "PM_IN", "PM_OUT", "MANUAL"]),
@@ -76,11 +81,19 @@ export async function GET(request: Request) {
 
     const progress = computeProgressSummary(allLogs, user.studentProfile.requiredHours);
     const todayLog = allLogs.find((l) => l.date === todayDateString()) ?? null;
+    const schedule: ShiftSchedule = {
+      scheduleAmIn: user.studentProfile.scheduleAmIn || "08:00",
+      scheduleAmOut: user.studentProfile.scheduleAmOut || "12:00",
+      schedulePmIn: user.studentProfile.schedulePmIn || "13:00",
+      schedulePmOut: user.studentProfile.schedulePmOut || "17:00",
+      scheduleConfigured: Boolean(user.studentProfile.scheduleConfigured),
+    };
 
     return NextResponse.json({
       logs: filteredLogs,
       todayLog,
       progress,
+      schedule,
     });
   }
 
@@ -142,28 +155,24 @@ export async function POST(request: Request) {
       );
     }
 
+    const schedule: ShiftSchedule = {
+      scheduleAmIn: user.studentProfile.scheduleAmIn || "08:00",
+      scheduleAmOut: user.studentProfile.scheduleAmOut || "12:00",
+      schedulePmIn: user.studentProfile.schedulePmIn || "13:00",
+      schedulePmOut: user.studentProfile.schedulePmOut || "17:00",
+      scheduleConfigured: Boolean(user.studentProfile.scheduleConfigured),
+    };
+
     if (!isManual) {
-      if (parsed.data.action === "AM_IN" && existing?.amIn) {
+      const windowStatus = getPunchWindowStatus(
+        parsed.data.action as "AM_IN" | "AM_OUT" | "PM_IN" | "PM_OUT",
+        schedule,
+        now,
+        existing
+      );
+      if (windowStatus.state !== "OPEN") {
         return NextResponse.json(
-          { error: "AM Time In is already recorded. Use Manual Correction if you need an adjustment." },
-          { status: 409 }
-        );
-      }
-      if (parsed.data.action === "AM_OUT" && existing?.amOut) {
-        return NextResponse.json(
-          { error: "AM Time Out is already recorded. Use Manual Correction if you need an adjustment." },
-          { status: 409 }
-        );
-      }
-      if (parsed.data.action === "PM_IN" && existing?.pmIn) {
-        return NextResponse.json(
-          { error: "PM Time In is already recorded. Use Manual Correction if you need an adjustment." },
-          { status: 409 }
-        );
-      }
-      if (parsed.data.action === "PM_OUT" && existing?.pmOut) {
-        return NextResponse.json(
-          { error: "PM Time Out is already recorded. Use Manual Correction if you need an adjustment." },
+          { error: windowStatus.reason },
           { status: 409 }
         );
       }
@@ -204,12 +213,16 @@ export async function POST(request: Request) {
       }
     }
 
-    const { renderedMinutes, undertimeMinutes } = calculateDayMinutes({
-      amIn,
-      amOut,
-      pmIn,
-      pmOut,
-    });
+    const expectedDailyMinutes = computeExpectedDailyMinutes(schedule);
+    const { renderedMinutes, undertimeMinutes } = calculateDayMinutes(
+      {
+        amIn,
+        amOut,
+        pmIn,
+        pmOut,
+      },
+      expectedDailyMinutes
+    );
 
     const log = await prisma.attendanceLog.upsert({
       where: { studentId_date: { studentId, date } },

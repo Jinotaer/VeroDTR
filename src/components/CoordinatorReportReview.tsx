@@ -19,6 +19,13 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { Textarea } from "@/components/ui/textarea";
 
+interface ReportAttachmentItem {
+  id?: string;
+  fileName: string;
+  fileSize: number;
+  mimeType?: string;
+}
+
 interface ReportDetail {
   id: string;
   title: string;
@@ -26,6 +33,7 @@ interface ReportDetail {
   weekNumber: number | null;
   fileName: string;
   fileSize: number;
+  attachments?: ReportAttachmentItem[];
   summary: string | null;
   status: string;
   feedback: string | null;
@@ -56,9 +64,20 @@ export function CoordinatorReportReview({
   const [saving, setSaving] = useState(false);
   const { showNotice: setNotice } = useToast();
 
+  const attachmentList: ReportAttachmentItem[] =
+    report.attachments && report.attachments.length > 0
+      ? report.attachments
+      : [{ fileName: report.fileName, fileSize: report.fileSize }];
+  const [selectedFileIndex, setSelectedFileIndex] = useState(0);
+  const activeFile = attachmentList[selectedFileIndex] || attachmentList[0];
+
+  const activeDownloadUrl = activeFile?.id
+    ? `/api/reports/${report.id}/download?attachmentId=${encodeURIComponent(activeFile.id)}`
+    : `/api/reports/${report.id}/download`;
+
   const [previewLoading, setPreviewLoading] = useState(true);
   const [previewData, setPreviewData] = useState<{
-    kind: "pdf" | "text" | "unsupported";
+    kind: "pdf" | "image" | "text" | "unsupported";
     url?: string;
     text?: string;
     message?: string;
@@ -67,7 +86,11 @@ export function CoordinatorReportReview({
   useEffect(() => {
     let active = true;
     setPreviewLoading(true);
-    fetch(`/api/reports/${report.id}/preview`)
+    const previewUrl = activeFile?.id
+      ? `/api/reports/${report.id}/preview?attachmentId=${encodeURIComponent(activeFile.id)}`
+      : `/api/reports/${report.id}/preview`;
+
+    fetch(previewUrl)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active) return;
@@ -91,7 +114,7 @@ export function CoordinatorReportReview({
     return () => {
       active = false;
     };
-  }, [report.id]);
+  }, [report.id, activeFile?.id]);
 
   async function handleSaveReview(status: "APPROVED" | "NEEDS_REVISION") {
     setSaving(true);
@@ -139,7 +162,7 @@ export function CoordinatorReportReview({
       : "Final Report";
 
   return (
-    <div className="flex flex-col gap-5 xl:h-[calc(100vh-140px)] xl:overflow-hidden">
+    <div className="flex flex-col gap-5 pb-6">
       {/* Top Navigation & Document Header */}
       <div className="space-y-3 shrink-0">
         <Link
@@ -211,7 +234,7 @@ export function CoordinatorReportReview({
             asChild
             className="h-9 rounded-xl border-neutral-200 text-neutral-800 hover:bg-neutral-50 shrink-0"
           >
-            <a href={`/api/reports/${report.id}/download`}>
+            <a href={activeDownloadUrl}>
               <Download className="w-4 h-4" />
               Download File
             </a>
@@ -219,12 +242,12 @@ export function CoordinatorReportReview({
         </div>
       </div>
 
-      {/* Full-Width Two-Column Reader (Scrollable) & Fixed Evaluation Layout */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 flex-1 min-h-0">
-        {/* Left: Independent Scrollable Document Reader */}
-        <div className="xl:col-span-8 flex flex-col gap-4 min-h-0">
+      {/* Full-Width Two-Column Tall Document Reader & Sticky Evaluation Panel */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* Left: Tall Document Reader */}
+        <div className="xl:col-span-8 flex flex-col gap-4">
           {report.summary && (
-            <Card className="border-neutral-200/80 shadow-none shrink-0">
+            <Card className="border-neutral-200/80">
               <CardContent className="p-4 sm:p-5">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-1.5">
                   Student Summary
@@ -234,19 +257,43 @@ export function CoordinatorReportReview({
             </Card>
           )}
 
-          <Card className="overflow-hidden border-neutral-200/80 shadow-none flex flex-col flex-1 min-h-[420px] xl:min-h-0">
+          <Card className="overflow-hidden border-neutral-200/80 flex flex-col h-[78vh] min-h-[760px]">
             <div className="px-5 py-3 border-b border-neutral-100 bg-neutral-50/80 flex items-center justify-between gap-3 text-xs shrink-0">
               <span className="flex items-center gap-2 font-medium text-neutral-700 min-w-0 truncate">
                 <FileText className="w-4 h-4 text-neutral-400 shrink-0" />
-                <span className="truncate">{report.fileName}</span>
+                <span className="truncate">{activeFile.fileName}</span>
                 <span className="text-neutral-400 font-normal shrink-0">
-                  ({report.fileSize < 1024 ? `${report.fileSize} B` : `${(report.fileSize / 1024).toFixed(1)} KB`})
+                  ({activeFile.fileSize < 1024 ? `${activeFile.fileSize} B` : `${(activeFile.fileSize / 1024).toFixed(1)} KB`})
                 </span>
               </span>
               <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-400 shrink-0">
-                Document Preview
+                {attachmentList.length > 1
+                  ? `File ${selectedFileIndex + 1} of ${attachmentList.length}`
+                  : "Document Preview"}
               </span>
             </div>
+
+            {attachmentList.length > 1 && (
+              <div className="px-4 py-2 border-b border-neutral-100 bg-white flex items-center gap-1.5 overflow-x-auto shrink-0">
+                {attachmentList.map((att, idx) => {
+                  const active = idx === selectedFileIndex;
+                  return (
+                    <button
+                      key={att.id || `${att.fileName}-${idx}`}
+                      type="button"
+                      onClick={() => setSelectedFileIndex(idx)}
+                      className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                        active
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "bg-[#EFF4FC] text-slate-700 hover:bg-blue-100 hover:text-blue-700"
+                      }`}
+                    >
+                      <span className="max-w-[200px] truncate">{att.fileName}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {previewLoading ? (
               <div className="flex-1 flex items-center justify-center text-xs text-neutral-400">
@@ -255,9 +302,17 @@ export function CoordinatorReportReview({
             ) : previewData?.kind === "pdf" && previewData.url ? (
               <iframe
                 src={previewData.url}
-                title={report.fileName}
+                title={activeFile.fileName}
                 className="w-full flex-1 border-0 bg-neutral-100"
               />
+            ) : previewData?.kind === "image" && previewData.url ? (
+              <div className="flex-1 overflow-auto flex items-center justify-center p-6 bg-neutral-50">
+                <img
+                  src={previewData.url}
+                  alt={activeFile.fileName}
+                  className="max-w-full max-h-full rounded-xl shadow-sm object-contain bg-white"
+                />
+              </div>
             ) : previewData?.kind === "text" ? (
               <div className="flex-1 overflow-y-auto p-6 sm:p-8 bg-white">
                 <article className="max-w-[72ch] text-[14px] text-neutral-800 leading-7 whitespace-pre-wrap font-sans">
@@ -275,7 +330,7 @@ export function CoordinatorReportReview({
                     "Inline preview is not supported for this file format."}
                 </p>
                 <Button variant="outline" size="sm" asChild className="mt-1">
-                  <a href={`/api/reports/${report.id}/download`}>
+                  <a href={activeDownloadUrl}>
                     <Download className="w-4 h-4" />
                     Download to View
                   </a>
@@ -285,9 +340,9 @@ export function CoordinatorReportReview({
           </Card>
         </div>
 
-        {/* Right: Fixed Coordinator Evaluation Panel */}
-        <div className="xl:col-span-4 xl:overflow-y-auto">
-          <Card className="border-neutral-200/80 shadow-none">
+        {/* Right: Sticky Coordinator Evaluation Panel */}
+        <div className="xl:col-span-4 xl:sticky xl:top-6">
+          <Card className="border-neutral-200/80">
             <CardContent className="p-5 sm:p-6 space-y-5">
               <div>
                 <h3 className="text-sm font-semibold text-neutral-950">Coordinator Evaluation</h3>

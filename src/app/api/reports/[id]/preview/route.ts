@@ -33,7 +33,7 @@ function extractDocxText(xml: string): string {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   const user = await getSessionUser();
@@ -44,7 +44,7 @@ export async function GET(
   const { id } = await context.params;
   const report = await prisma.narrativeReport.findUnique({
     where: { id },
-    include: { student: true },
+    include: { student: true, attachments: true },
   });
 
   if (!report) {
@@ -58,20 +58,45 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const { searchParams } = new URL(request.url);
+  const attachmentId = searchParams.get("attachmentId");
+
+  let targetFileName = report.fileName;
+  let targetFilePath = report.filePath;
+  if (attachmentId) {
+    const att = report.attachments.find((a) => a.id === attachmentId);
+    if (!att) {
+      return NextResponse.json({ error: "Attachment not found." }, { status: 404 });
+    }
+    targetFileName = att.fileName;
+    targetFilePath = att.filePath;
+  }
+
   const uploadsRoot = path.resolve(process.cwd(), "uploads");
-  const fullPath = path.resolve(uploadsRoot, report.filePath);
+  const fullPath = path.resolve(uploadsRoot, targetFilePath);
   if (!fullPath.startsWith(uploadsRoot)) {
     return NextResponse.json({ error: "Invalid file path." }, { status: 400 });
   }
 
-  const ext = path.extname(report.fileName).toLowerCase();
+  const ext = path.extname(targetFileName).toLowerCase();
+  const inlineUrl = attachmentId
+    ? `/api/reports/${report.id}/download?inline=1&attachmentId=${encodeURIComponent(attachmentId)}`
+    : `/api/reports/${report.id}/download?inline=1`;
 
   try {
     if (ext === ".pdf") {
       return NextResponse.json({
         kind: "pdf",
-        url: `/api/reports/${report.id}/download?inline=1`,
-        fileName: report.fileName,
+        url: inlineUrl,
+        fileName: targetFileName,
+      });
+    }
+
+    if (ext === ".png" || ext === ".jpg" || ext === ".jpeg" || ext === ".webp") {
+      return NextResponse.json({
+        kind: "image",
+        url: inlineUrl,
+        fileName: targetFileName,
       });
     }
 
@@ -80,7 +105,7 @@ export async function GET(
       return NextResponse.json({
         kind: "text",
         text,
-        fileName: report.fileName,
+        fileName: targetFileName,
       });
     }
 
@@ -91,7 +116,7 @@ export async function GET(
       if (!docXmlFile) {
         return NextResponse.json({
           kind: "unsupported",
-          fileName: report.fileName,
+          fileName: targetFileName,
           message: "Could not read document content. Please download the file to view it.",
         });
       }
@@ -100,20 +125,20 @@ export async function GET(
       return NextResponse.json({
         kind: "text",
         text: text || "(This document appears to contain only images or empty text.)",
-        fileName: report.fileName,
+        fileName: targetFileName,
       });
     }
 
     return NextResponse.json({
       kind: "unsupported",
-      fileName: report.fileName,
+      fileName: targetFileName,
       message: `Inline preview is not available for ${ext || "this"} files. Use Download to open locally.`,
     });
   } catch (err) {
     console.error("Report preview error:", err);
     return NextResponse.json({
       kind: "unsupported",
-      fileName: report.fileName,
+      fileName: targetFileName,
       message: "Unable to preview this file. Use Download to open it locally.",
     });
   }

@@ -72,6 +72,12 @@ interface RosterRow {
     id: string;
     fileName: string;
     fileSize: number;
+    attachments?: {
+      id: string;
+      fileName: string;
+      fileSize: number;
+      mimeType: string;
+    }[];
     summary: string | null;
     status: string;
     isLate: boolean;
@@ -234,7 +240,7 @@ export function CoordinatorActivitiesList() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search submission bins or topics..."
-            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
           />
           {search && (
             <button
@@ -287,7 +293,7 @@ export function CoordinatorActivitiesList() {
       </div>
 
       {/* Activities Table */}
-      <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+      <Card className="overflow-hidden border-neutral-200/80">
         <Table>
           <TableHeader>
             <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -685,34 +691,13 @@ export function CoordinatorActivityDetail({ activityId }: { activityId: string }
             )}
           </div>
 
-          {/* Right: Classroom-style Big Metric Strip + Close Button */}
-          <div className="flex flex-wrap items-center gap-5 shrink-0">
-            <div className="inline-flex items-center divide-x divide-neutral-200 rounded-2xl border border-neutral-200/80 bg-neutral-50/60 px-2 py-2.5">
-              <div className="px-4 text-center">
-                <div className="text-2xl font-semibold tabular-nums text-neutral-950 leading-none">
-                  {turnedInCount}
-                </div>
-                <div className="text-[11px] font-medium text-neutral-500 mt-1">Turned in</div>
-              </div>
-              <div className="px-4 text-center">
-                <div className="text-2xl font-semibold tabular-nums text-neutral-950 leading-none">
-                  {assignedCount}
-                </div>
-                <div className="text-[11px] font-medium text-neutral-500 mt-1">Assigned</div>
-              </div>
-              <div className="px-4 text-center">
-                <div className="text-2xl font-semibold tabular-nums text-emerald-700 leading-none">
-                  {gradedCount}
-                </div>
-                <div className="text-[11px] font-medium text-neutral-500 mt-1">Graded</div>
-              </div>
-            </div>
-
+          {/* Right: Close / Reopen Submissions Button */}
+          <div className="flex items-center shrink-0">
             <Button
               variant="outline"
               disabled={toggling}
               onClick={toggleStatus}
-              className="h-10 rounded-xl border-neutral-200 text-neutral-800 hover:bg-neutral-50"
+              className="h-10 rounded-xl border-neutral-200 text-neutral-800 hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition"
             >
               {activity.status === "OPEN" ? (
                 <>
@@ -730,12 +715,37 @@ export function CoordinatorActivityDetail({ activityId }: { activityId: string }
         </div>
       </div>
 
-      {/* Balanced Roster Filter & Search Toolbar */}
+      {/* Balanced Search (Left) & Royal Blue Filter Pills (Right) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search
+            className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.75}
+          />
+          <input
+            type="text"
+            value={rosterSearch}
+            onChange={(e) => setRosterSearch(e.target.value)}
+            placeholder="Search student or company..."
+            aria-label="Search students"
+            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+          />
+          {rosterSearch && (
+            <button
+              type="button"
+              onClick={() => setRosterSearch("")}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-800"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
         <div
           role="tablist"
           aria-label="Filter student submissions"
-          className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-neutral-100/90 p-1 border border-neutral-200/70 self-start"
+          className="inline-flex flex-wrap items-center gap-1.5 self-start sm:self-auto"
         >
           {(
             [
@@ -753,19 +763,16 @@ export function CoordinatorActivityDetail({ activityId }: { activityId: string }
                 aria-selected={active}
                 type="button"
                 onClick={() => setRosterFilter(tab.id)}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-medium transition-all ${
+                className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl text-xs font-semibold transition-colors ${
                   active
-                    ? "bg-white text-neutral-950 shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-neutral-900/5"
-                    : "text-neutral-600 hover:text-neutral-950 hover:bg-white/50"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-[#EFF4FC] text-slate-700 hover:bg-blue-100 hover:text-blue-700"
                 }`}
               >
-                {tab.id === "TURNED_IN" && tab.count > 0 && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-                )}
                 <span>{tab.label}</span>
                 <span
-                  className={`text-[11px] tabular-nums px-1.5 py-0.5 rounded-md leading-none ${
-                    active ? "bg-neutral-100 text-neutral-800 font-semibold" : "text-neutral-500"
+                  className={`text-[11px] tabular-nums ${
+                    active ? "text-blue-100" : "text-slate-500"
                   }`}
                 >
                   {tab.count}
@@ -774,35 +781,10 @@ export function CoordinatorActivityDetail({ activityId }: { activityId: string }
             );
           })}
         </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search
-            className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            strokeWidth={1.75}
-          />
-          <input
-            type="text"
-            value={rosterSearch}
-            onChange={(e) => setRosterSearch(e.target.value)}
-            placeholder="Search student or company..."
-            aria-label="Search students"
-            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-neutral-300 focus:outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/10 transition"
-          />
-          {rosterSearch && (
-            <button
-              type="button"
-              onClick={() => setRosterSearch("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-800"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Student Work Table */}
-      <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+      <Card className="overflow-hidden border-neutral-200/80">
         <Table>
           <TableHeader>
             <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -858,6 +840,11 @@ export function CoordinatorActivityDetail({ activityId }: { activityId: string }
                           <span className="text-xs font-medium text-neutral-800 truncate">
                             {row.submission.fileName}
                           </span>
+                          {row.submission.attachments && row.submission.attachments.length > 1 && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold shrink-0">
+                              +{row.submission.attachments.length - 1}
+                            </span>
+                          )}
                         </div>
                       ) : (
                         <span className="text-xs text-neutral-400">No file attached</span>

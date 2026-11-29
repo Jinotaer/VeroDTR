@@ -95,7 +95,7 @@ export function CoordinatorOverviewCharts({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
       {/* Left: Cohort Rendered Hours Bar Chart */}
-      <Card className="lg:col-span-2 border-neutral-200/80 shadow-none">
+      <Card className="lg:col-span-2 border-neutral-200/80">
         <CardHeader className="flex-row items-center justify-between space-y-0 pb-2">
           <div>
             <CardTitle className="text-[15px] font-semibold text-neutral-900">
@@ -151,7 +151,7 @@ export function CoordinatorOverviewCharts({
       </Card>
 
       {/* Right: Narrative Reports Breakdown Donut Chart */}
-      <Card className="border-neutral-200/80 shadow-none">
+      <Card className="border-neutral-200/80">
         <CardHeader className="pb-2">
           <CardTitle className="text-[15px] font-semibold text-neutral-900">
             Report Reviews

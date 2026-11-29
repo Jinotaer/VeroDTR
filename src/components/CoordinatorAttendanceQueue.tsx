@@ -206,7 +206,7 @@ export function CoordinatorAttendanceQueue() {
       </div>
 
       {showSigPad && (
-        <Card className="border-blue-200/80 shadow-none">
+        <Card className="border-blue-200/80">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Coordinator Digital Signature</CardTitle>
             <CardDescription className="text-xs">
@@ -219,7 +219,7 @@ export function CoordinatorAttendanceQueue() {
         </Card>
       )}
 
-      <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+      <Card className="overflow-hidden border-neutral-200/80">
         <CardHeader className="border-b flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
           <div>
             <CardTitle className="text-base">Department Attendance Queue</CardTitle>

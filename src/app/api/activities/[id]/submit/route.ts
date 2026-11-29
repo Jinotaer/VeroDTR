@@ -6,8 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { isPastDue } from "@/lib/activities";
 
-const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt"]);
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
+const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt", ".png", ".jpg", ".jpeg", ".webp"]);
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB per file
+const MAX_FILES = 10;
 
 export async function POST(
   request: Request,
@@ -53,44 +54,84 @@ export async function POST(
   try {
     const formData = await request.formData();
     const summary = String(formData.get("summary") || "").trim();
-    const file = formData.get("file");
 
-    if (!(file instanceof File)) {
+    const rawEntries = [
+      ...formData.getAll("files"),
+      ...formData.getAll("file"),
+    ];
+    const files = rawEntries.filter((f): f is File => f instanceof File && f.size > 0);
+
+    if (files.length === 0) {
       return NextResponse.json(
-        { error: "Please attach a file (PDF, DOC, DOCX, or TXT) to turn in." },
+        { error: "Please attach at least one file (PDF, DOC, DOCX, TXT, or image) to turn in." },
         { status: 400 }
       );
     }
-    if (file.size === 0 || file.size > MAX_FILE_SIZE) {
-      return NextResponse.json({ error: "File size must be up to 10 MB." }, { status: 400 });
-    }
-
-    const ext = path.extname(file.name).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
+    if (files.length > MAX_FILES) {
       return NextResponse.json(
-        { error: "Unsupported format. Allowed: PDF, DOC, DOCX, TXT." },
+        { error: `You can attach up to ${MAX_FILES} files per submission.` },
         { status: 400 }
       );
+    }
+
+    for (const f of files) {
+      if (f.size === 0 || f.size > MAX_FILE_SIZE) {
+        return NextResponse.json(
+          { error: `"${f.name}" exceeds the 10 MB file size limit.` },
+          { status: 400 }
+        );
+      }
+      const ext = path.extname(f.name).toLowerCase();
+      if (!ALLOWED_EXTENSIONS.has(ext)) {
+        return NextResponse.json(
+          { error: `Unsupported format for "${f.name}". Allowed: PDF, DOC, DOCX, TXT, PNG, JPG, WEBP.` },
+          { status: 400 }
+        );
+      }
     }
 
     const uploadDir = path.join(process.cwd(), "uploads", "reports");
     await fs.mkdir(uploadDir, { recursive: true });
-    const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-    await fs.writeFile(path.join(uploadDir, storedName), Buffer.from(await file.arrayBuffer()));
+
+    const savedAttachments: {
+      fileName: string;
+      filePath: string;
+      fileSize: number;
+      mimeType: string;
+    }[] = [];
+
+    for (const f of files) {
+      const ext = path.extname(f.name).toLowerCase();
+      const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
+      await fs.writeFile(path.join(uploadDir, storedName), Buffer.from(await f.arrayBuffer()));
+      savedAttachments.push({
+        fileName: f.name,
+        filePath: `reports/${storedName}`,
+        fileSize: f.size,
+        mimeType: f.type || "application/octet-stream",
+      });
+    }
+
+    const primary = savedAttachments[0];
 
     const report = existing
       ? await prisma.narrativeReport.update({
           where: { id: existing.id },
           data: {
-            fileName: file.name,
-            filePath: `reports/${storedName}`,
-            fileSize: file.size,
-            mimeType: file.type || "application/octet-stream",
+            fileName: primary.fileName,
+            filePath: primary.filePath,
+            fileSize: primary.fileSize,
+            mimeType: primary.mimeType,
             summary: summary || existing.summary,
             status: "SUBMITTED",
             isLate: late,
             turnedInAt: new Date(),
+            attachments: {
+              deleteMany: {},
+              create: savedAttachments,
+            },
           },
+          include: { attachments: { orderBy: { createdAt: "asc" } } },
         })
       : await prisma.narrativeReport.create({
           data: {
@@ -99,16 +140,25 @@ export async function POST(
             title: activity.title,
             reportType: activity.reportType,
             weekNumber: activity.weekNumber,
-            fileName: file.name,
-            filePath: `reports/${storedName}`,
-            fileSize: file.size,
-            mimeType: file.type || "application/octet-stream",
+            fileName: primary.fileName,
+            filePath: primary.filePath,
+            fileSize: primary.fileSize,
+            mimeType: primary.mimeType,
             summary: summary || null,
             status: "SUBMITTED",
             isLate: late,
             turnedInAt: new Date(),
+            attachments: {
+              create: savedAttachments,
+            },
           },
+          include: { attachments: { orderBy: { createdAt: "asc" } } },
         });
+
+    const filesLabel =
+      savedAttachments.length === 1
+        ? primary.fileName
+        : `${savedAttachments.length} files (${primary.fileName} + ${savedAttachments.length - 1} more)`;
 
     // Notify the activity creator (Coordinator)
     await prisma.notification.create({
@@ -117,8 +167,8 @@ export async function POST(
         type: "SUBMISSION_TURNED_IN",
         title: `${user.fullName} turned in ${activity.title}`,
         message: late
-          ? `Turned in late (${file.name}). Click to review and grade.`
-          : `Attached ${file.name}. Click to review and grade.`,
+          ? `Turned in late (${filesLabel}). Click to review and grade.`
+          : `Attached ${filesLabel}. Click to review and grade.`,
         link: `/coordinator/reports/${report.id}`,
       },
     });

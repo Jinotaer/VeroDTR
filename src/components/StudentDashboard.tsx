@@ -17,6 +17,7 @@ import {
   FileText,
   FolderCheck,
   Camera,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,17 @@ import {
   AttendanceEvidenceCapture,
   CapturedEvidence,
 } from "@/components/AttendanceEvidenceCapture";
+import {
+  DEFAULT_SHIFT_SCHEDULE,
+  SHIFT_PRESETS,
+  formatScheduleSummary,
+  getActiveLivePunch,
+  getAllPunchWindowStatuses,
+  getNextUpcomingPunch,
+  getPunchWindowBounds,
+  validateShiftSchedule,
+  type ShiftSchedule,
+} from "@/lib/schedule";
 
 export type StudentSection = "overview" | "attendance" | "reports" | "compliance";
 
@@ -209,6 +221,14 @@ export function StudentDashboard({
   const [manualPmOut, setManualPmOut] = useState("17:00");
   const [manualReason, setManualReason] = useState("");
   const [submittingManual, setSubmittingManual] = useState(false);
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+  const [shiftSchedule, setShiftSchedule] = useState<ShiftSchedule>(DEFAULT_SHIFT_SCHEDULE);
+  const [scheduleModalOpen, setScheduleModalOpen] = useState(false);
+  const [schedAmIn, setSchedAmIn] = useState(DEFAULT_SHIFT_SCHEDULE.scheduleAmIn);
+  const [schedAmOut, setSchedAmOut] = useState(DEFAULT_SHIFT_SCHEDULE.scheduleAmOut);
+  const [schedPmIn, setSchedPmIn] = useState(DEFAULT_SHIFT_SCHEDULE.schedulePmIn);
+  const [schedPmOut, setSchedPmOut] = useState(DEFAULT_SHIFT_SCHEDULE.schedulePmOut);
+  const [savingSchedule, setSavingSchedule] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [capturedEvidence, setCapturedEvidence] = useState<CapturedEvidence | null>(null);
@@ -333,6 +353,20 @@ export function StudentDashboard({
       setLogs(att.logs || []);
       setTodayLog(att.todayLog || null);
       setProgress(att.progress || null);
+      if (att.schedule) {
+        const safeSchedule: ShiftSchedule = {
+          scheduleAmIn: att.schedule.scheduleAmIn || DEFAULT_SHIFT_SCHEDULE.scheduleAmIn,
+          scheduleAmOut: att.schedule.scheduleAmOut || DEFAULT_SHIFT_SCHEDULE.scheduleAmOut,
+          schedulePmIn: att.schedule.schedulePmIn || DEFAULT_SHIFT_SCHEDULE.schedulePmIn,
+          schedulePmOut: att.schedule.schedulePmOut || DEFAULT_SHIFT_SCHEDULE.schedulePmOut,
+          scheduleConfigured: Boolean(att.schedule.scheduleConfigured),
+        };
+        setShiftSchedule(safeSchedule);
+        setManualAmIn(safeSchedule.scheduleAmIn);
+        setManualAmOut(safeSchedule.scheduleAmOut);
+        setManualPmIn(safeSchedule.schedulePmIn);
+        setManualPmOut(safeSchedule.schedulePmOut);
+      }
       if (att.todayLog?.taskNote) {
         setTaskNote((prev) => prev || att.todayLog.taskNote);
       }
@@ -347,15 +381,18 @@ export function StudentDashboard({
   }, [loadData]);
 
   useEffect(() => {
-    const updateClock = () =>
+    const updateClock = () => {
+      const current = new Date();
+      setNowTick(current);
       setClockTime(
-        new Date().toLocaleTimeString("en-US", {
+        current.toLocaleTimeString("en-US", {
           hour: "2-digit",
           minute: "2-digit",
           second: "2-digit",
           hour12: true,
         })
       );
+    };
     updateClock();
     const id = setInterval(updateClock, 1000);
     return () => clearInterval(id);
@@ -448,19 +485,62 @@ export function StudentDashboard({
     }
   }
 
-  const nextPunch: {
-    key: "AM_IN" | "AM_OUT" | "PM_IN" | "PM_OUT";
-    label: string;
-    short: string;
-  } | null = !todayLog?.amIn
-    ? { key: "AM_IN", label: "Clock In (AM)", short: "AM In" }
-    : !todayLog?.amOut
-    ? { key: "AM_OUT", label: "Clock Out (AM)", short: "AM Out" }
-    : !todayLog?.pmIn
-    ? { key: "PM_IN", label: "Clock In (PM)", short: "PM In" }
-    : !todayLog?.pmOut
-    ? { key: "PM_OUT", label: "Clock Out (PM)", short: "PM Out" }
-    : null;
+  const punchStatuses = getAllPunchWindowStatuses(shiftSchedule, nowTick, todayLog);
+  const activeLivePunch = getActiveLivePunch(shiftSchedule, nowTick, todayLog);
+  const nextUpcomingPunch = getNextUpcomingPunch(shiftSchedule, nowTick, todayLog);
+  const allFourDone = Boolean(
+    todayLog?.amIn && todayLog?.amOut && todayLog?.pmIn && todayLog?.pmOut
+  );
+
+  function openScheduleModal() {
+    setSchedAmIn(shiftSchedule.scheduleAmIn);
+    setSchedAmOut(shiftSchedule.scheduleAmOut);
+    setSchedPmIn(shiftSchedule.schedulePmIn);
+    setSchedPmOut(shiftSchedule.schedulePmOut);
+    setScheduleModalOpen(true);
+  }
+
+  async function handleSaveSchedule(e: React.FormEvent) {
+    e.preventDefault();
+    const candidate: ShiftSchedule = {
+      scheduleAmIn: schedAmIn,
+      scheduleAmOut: schedAmOut,
+      schedulePmIn: schedPmIn,
+      schedulePmOut: schedPmOut,
+    };
+    const check = validateShiftSchedule(candidate);
+    if (!check.valid) {
+      setNotice({ type: "err", text: check.error });
+      return;
+    }
+
+    setSavingSchedule(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/student/schedule", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(candidate),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNotice({ type: "err", text: data.error || "Could not save shift schedule." });
+      } else {
+        setShiftSchedule(data.schedule);
+        setManualAmIn(data.schedule.scheduleAmIn);
+        setManualAmOut(data.schedule.scheduleAmOut);
+        setManualPmIn(data.schedule.schedulePmIn);
+        setManualPmOut(data.schedule.schedulePmOut);
+        setScheduleModalOpen(false);
+        setNotice({
+          type: "ok",
+          text: `Shift schedule saved (${formatScheduleSummary(data.schedule)}).`,
+        });
+      }
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
 
   async function handleExport(format: "pdf" | "xlsx") {
     setExporting(format);
@@ -626,7 +706,7 @@ export function StudentDashboard({
               {pendingInvites.map((inv) => (
                 <Card
                   key={inv.id}
-                  className="border-blue-300 bg-gradient-to-r from-[#DBEAFE]/70 via-[#EFF6FF] to-white shadow-none"
+                  className="border-blue-300 bg-gradient-to-r from-[#DBEAFE]/70 via-[#EFF6FF] to-white"
                 >
                   <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
@@ -671,7 +751,7 @@ export function StudentDashboard({
           )}
 
           {!joinedCoordinator && (
-            <Card className="border-blue-200/90 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF] shadow-none">
+            <Card className="border-blue-200/90 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF]">
               <CardContent className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <div className="text-sm font-semibold text-slate-950">
@@ -838,7 +918,7 @@ export function StudentDashboard({
           />
 
           {/* Refined Recent Attendance Logs */}
-          <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+          <Card className="overflow-hidden border-neutral-200/80">
             <CardHeader className="border-b border-neutral-100 flex-row items-center justify-between space-y-0 py-4">
               <div>
                 <CardTitle className="text-[15px] font-semibold text-neutral-900">
@@ -971,13 +1051,13 @@ export function StudentDashboard({
                 />
                 <Button
                   onClick={() => {
-                    setAttendanceTab("live");
+                    setAttendanceTab(activeLivePunch ? "live" : "manual");
                     setAttendanceModalOpen(true);
                   }}
                   className="h-9 rounded-lg px-4"
                 >
                   <Clock className="w-4 h-4" />
-                  {nextPunch ? nextPunch.label : "Attendance"}
+                  {activeLivePunch ? activeLivePunch.label : "Attendance"}
                 </Button>
                 <Button
                   variant="outline"
@@ -990,98 +1070,155 @@ export function StudentDashboard({
               </div>
             </div>
 
-            {/* Live 1-Tap Shift Banner Card */}
-            <Card className="border-blue-200/80 bg-gradient-to-r from-[#EFF6FF] via-white to-[#F8FAFF] shadow-none">
-              <CardContent className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div className="space-y-2.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      Live Server Clock
+            {/* Clean Live 1-Tap Shift Banner Card */}
+            <Card className="border-neutral-200/80 bg-white">
+              <CardContent className="p-4 sm:p-5 space-y-4">
+                {/* Top Bar: Clock + Shift Summary (Left) & Aligned Actions (Right) */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3.5 border-b border-neutral-100">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                      <span className="font-mono text-[15px] font-semibold text-neutral-950 tabular-nums">
+                        {clockTime || "--:--:--"}
+                      </span>
+                    </div>
+                    <span className="text-neutral-300 hidden sm:inline">&middot;</span>
+                    <span className="text-xs text-neutral-500">
+                      Rendered today:{" "}
+                      <strong className="font-semibold text-neutral-900 tabular-nums">
+                        {fmtHours(todayLog?.renderedMinutes ?? 0)}
+                      </strong>
                     </span>
-                    <span className="font-mono text-sm font-bold text-slate-950 tabular-nums">
-                      {clockTime || "--:--:--"}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      &middot; Rendered today:{" "}
-                      <strong className="text-slate-900">{fmtHours(todayLog?.renderedMinutes ?? 0)}</strong>
-                    </span>
+                    <span className="text-neutral-300 hidden sm:inline">&middot;</span>
+                    <button
+                      type="button"
+                      onClick={openScheduleModal}
+                      className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-blue-600 transition group"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5 text-neutral-400 group-hover:text-blue-600 transition" />
+                      <span>
+                        Shift:{" "}
+                        <strong className="font-medium text-neutral-800 group-hover:text-blue-600">
+                          {formatScheduleSummary(shiftSchedule)}
+                        </strong>
+                      </span>
+                      <span className="text-[11px] font-medium text-blue-600 underline underline-offset-2">
+                        Edit
+                      </span>
+                    </button>
                   </div>
 
-                  {/* 4-Step Shift Timeline */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {(
-                      [
-                        { key: "AM_IN", label: "AM In", val: todayLog?.amIn },
-                        { key: "AM_OUT", label: "AM Out", val: todayLog?.amOut },
-                        { key: "PM_IN", label: "PM In", val: todayLog?.pmIn },
-                        { key: "PM_OUT", label: "PM Out", val: todayLog?.pmOut },
-                      ] as const
-                    ).map((step) => {
-                      const isDone = Boolean(step.val);
-                      const isNext = nextPunch?.key === step.key;
-                      return (
-                        <div
-                          key={step.key}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs ${
-                            isDone
-                              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                              : isNext
-                              ? "bg-blue-50 border-blue-300 text-blue-800 font-semibold"
-                              : "bg-white border-slate-200 text-slate-400"
-                          }`}
-                        >
-                          {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                          <span>{step.label}:</span>
-                          <span className="tabular-nums font-medium">
-                            {step.val ? fmtTime(step.val) : isNext ? "Next" : "—"}
-                          </span>
-                        </div>
-                      );
-                    })}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {todayLog?.status === "APPROVED" ? (
+                      <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-50 text-xs font-medium text-emerald-700">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        Approved &amp; locked
+                      </span>
+                    ) : allFourDone ? (
+                      <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 text-xs font-medium text-blue-700">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                        Shift complete
+                      </span>
+                    ) : activeLivePunch ? (
+                      <Button
+                        onClick={() => {
+                          setAttendanceTab("live");
+                          setAttendanceModalOpen(true);
+                        }}
+                        className="h-9 rounded-lg px-4"
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        {activeLivePunch.label}
+                      </Button>
+                    ) : nextUpcomingPunch ? (
+                      <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-neutral-100 text-xs font-medium text-neutral-600">
+                        <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                        {nextUpcomingPunch.shortLabel} opens {nextUpcomingPunch.windowStartLabel}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-neutral-100 text-xs font-medium text-neutral-500">
+                        <Clock className="w-3.5 h-3.5 text-neutral-400" />
+                        Outside shift hours
+                      </span>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setAttendanceTab("manual");
+                        setAttendanceModalOpen(true);
+                      }}
+                      className="h-9 rounded-lg px-3.5 border-neutral-200 text-neutral-700 hover:text-neutral-950 hover:bg-neutral-50"
+                    >
+                      Manual Correction
+                    </Button>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {todayLog?.status === "APPROVED" ? (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      Today&apos;s shift approved &amp; locked
-                    </span>
-                  ) : nextPunch ? (
-                    <Button
-                      onClick={() => {
-                        setAttendanceTab("live");
-                        setAttendanceModalOpen(true);
-                      }}
-                      className="h-10 rounded-xl px-5 shadow-xs"
-                    >
-                      <Clock className="w-4 h-4" />
-                      {nextPunch.label}
-                    </Button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800">
-                      <CheckCircle2 className="w-4 h-4 text-blue-600" />
-                      All 4 punches logged today
-                    </span>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setAttendanceTab("manual");
-                      setAttendanceModalOpen(true);
-                    }}
-                    className="h-10 rounded-xl border-slate-200 text-slate-600 hover:text-slate-900"
-                  >
-                    Manual Correction
-                  </Button>
+                {/* Balanced 4-Column Shift Timeline */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {(
+                    [
+                      { key: "AM_IN", label: "AM Time In", val: todayLog?.amIn },
+                      { key: "AM_OUT", label: "AM Time Out", val: todayLog?.amOut },
+                      { key: "PM_IN", label: "PM Time In", val: todayLog?.pmIn },
+                      { key: "PM_OUT", label: "PM Time Out", val: todayLog?.pmOut },
+                    ] as const
+                  ).map((step) => {
+                    const status = punchStatuses[step.key];
+                    const isDone = status.state === "COMPLETED";
+                    const isOpen = status.state === "OPEN" && todayLog?.status !== "APPROVED";
+                    const isClosed = status.state === "WINDOW_CLOSED";
+                    return (
+                      <div
+                        key={step.key}
+                        title={status.reason}
+                        className={`rounded-xl border px-3.5 py-2.5 transition ${
+                          isDone
+                            ? "bg-emerald-50/50 border-emerald-200/80"
+                            : isOpen
+                            ? "bg-blue-50/60 border-blue-300"
+                            : "bg-neutral-50/60 border-neutral-200/70"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-[11px] font-medium text-neutral-500">
+                            {step.label}
+                          </span>
+                          {isDone ? (
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          ) : isOpen ? (
+                            <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
+                          ) : null}
+                        </div>
+                        <div
+                          className={`mt-1 text-sm font-semibold tabular-nums ${
+                            isDone
+                              ? "text-neutral-950"
+                              : isOpen
+                              ? "text-blue-700"
+                              : isClosed
+                              ? "text-neutral-400"
+                              : "text-neutral-600"
+                          }`}
+                        >
+                          {step.val
+                            ? fmtTime(step.val)
+                            : isOpen
+                            ? "Open now"
+                            : isClosed
+                            ? "Closed"
+                            : status.targetLabel}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
 
             {/* Full-Width Refined DTR Table */}
-            <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+            <Card className="overflow-hidden border-neutral-200/80">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -1321,7 +1458,7 @@ export function StudentDashboard({
                     </div>
                   </div>
 
-                  {/* 4-Step Shift Status Strip (Locked Once Recorded) */}
+                  {/* 4-Step Shift Status Strip (Window-Guarded & Locked Once Recorded) */}
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
@@ -1331,34 +1468,36 @@ export function StudentDashboard({
                         { key: "PM_OUT", label: "PM Time Out", val: todayLog?.pmOut },
                       ] as const
                     ).map((btn) => {
-                      const done = Boolean(btn.val);
-                      const isNext = nextPunch?.key === btn.key && todayLog?.status !== "APPROVED";
+                      const status = punchStatuses[btn.key];
+                      const done = status.state === "COMPLETED";
+                      const isOpen = status.state === "OPEN" && todayLog?.status !== "APPROVED";
                       return (
                         <button
                           key={btn.key}
                           type="button"
-                          disabled={done || punching !== null || todayLog?.status === "APPROVED"}
+                          disabled={!isOpen || punching !== null}
+                          title={status.reason}
                           onClick={() => handlePunch(btn.key)}
                           className={`p-3 rounded-xl border text-left transition-all ${
                             done
                               ? "bg-emerald-50/70 border-emerald-200/90 text-emerald-950 cursor-default"
-                              : isNext
+                              : isOpen
                               ? "bg-blue-50/70 border-blue-300 ring-1 ring-blue-500/20 text-blue-950 hover:bg-blue-50"
-                              : "bg-white border-neutral-200 hover:border-neutral-300 text-neutral-700"
-                          } disabled:opacity-75`}
+                              : "bg-neutral-50/70 border-neutral-200 text-neutral-400 cursor-not-allowed"
+                          }`}
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span className="text-[11px] font-medium uppercase tracking-wider text-neutral-500">
                               {btn.label}
                             </span>
                             {done && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                            {!done && isNext && (
-                              <span className="text-[10px] font-semibold text-blue-700">Next</span>
+                            {isOpen && (
+                              <span className="text-[10px] font-semibold text-blue-700">Open</span>
                             )}
                           </div>
                           <div
                             className={`mt-1 text-sm font-semibold tabular-nums ${
-                              done ? "text-emerald-800" : isNext ? "text-blue-700" : "text-neutral-500"
+                              done ? "text-emerald-800" : isOpen ? "text-blue-700" : "text-neutral-500"
                             }`}
                           >
                             {punching === btn.key
@@ -1367,7 +1506,14 @@ export function StudentDashboard({
                               ? fmtTime(btn.val)
                               : todayLog?.status === "APPROVED"
                               ? "Locked"
-                              : "Tap to Punch"}
+                              : isOpen
+                              ? "Tap to Punch"
+                              : status.state === "TOO_EARLY"
+                              ? `Opens ${status.windowStartLabel}`
+                              : "Window closed"}
+                          </div>
+                          <div className="mt-0.5 text-[10px] text-neutral-400">
+                            Shift: {status.targetLabel}
                           </div>
                         </button>
                       );
@@ -1410,22 +1556,53 @@ export function StudentDashboard({
                       </div>
 
                       {/* Primary Submit Punch Button at Bottom */}
-                      {nextPunch ? (
+                      {activeLivePunch ? (
                         <Button
                           type="button"
                           disabled={punching !== null}
-                          onClick={() => handlePunch(nextPunch.key)}
+                          onClick={() => handlePunch(activeLivePunch.action)}
                           className="w-full h-11 rounded-xl text-sm font-semibold shadow-xs"
                         >
                           <Clock className="w-4 h-4" />
-                          {punching === nextPunch.key
-                            ? `Submitting ${nextPunch.short}...`
-                            : `Submit ${nextPunch.label} (${clockTime || "Live"})`}
+                          {punching === activeLivePunch.action
+                            ? `Submitting ${activeLivePunch.shortLabel}...`
+                            : `Submit ${activeLivePunch.label} (${clockTime || "Live"})`}
                         </Button>
-                      ) : (
+                      ) : allFourDone ? (
                         <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-xs text-blue-800 flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
-                          <span>All 4 punches for today are recorded and pending supervisor approval.</span>
+                          <span>All 4 punches for today are recorded and pending coordinator approval.</span>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 px-4 py-3 text-xs text-amber-900 space-y-2">
+                          <div className="flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <span>
+                              {nextUpcomingPunch
+                                ? `No live punch window is open right now. ${nextUpcomingPunch.label} opens at ${nextUpcomingPunch.windowStartLabel}.`
+                                : `You are outside your scheduled shift hours (${formatScheduleSummary(shiftSchedule)}). Missed a punch?`}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 pl-6">
+                            <button
+                              type="button"
+                              onClick={() => setAttendanceTab("manual")}
+                              className="text-xs font-semibold text-amber-900 underline underline-offset-2 hover:text-amber-700"
+                            >
+                              Switch to Manual Correction
+                            </button>
+                            <span className="text-amber-400">&middot;</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAttendanceModalOpen(false);
+                                openScheduleModal();
+                              }}
+                              className="text-xs font-medium text-amber-800 hover:underline"
+                            >
+                              Edit Shift Schedule
+                            </button>
+                          </div>
                         </div>
                       )}
                     </>
@@ -1541,6 +1718,186 @@ export function StudentDashboard({
                   </Button>
                 </form>
               )}
+            </DialogContent>
+          </Dialog>
+
+          {/* My OJT Shift Schedule Modal */}
+          <Dialog open={scheduleModalOpen} onOpenChange={setScheduleModalOpen}>
+            <DialogContent className="sm:max-w-[460px]">
+              <DialogHeader className="pr-8">
+                <DialogTitle className="flex items-center gap-2 text-base font-semibold text-neutral-950">
+                  <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <SlidersHorizontal className="w-4 h-4" />
+                  </span>
+                  My OJT Shift Schedule
+                </DialogTitle>
+                <DialogDescription className="text-xs text-neutral-500">
+                  Set your host company&apos;s morning and afternoon hours so Live 1-Tap punches only open during your valid shift windows.
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleSaveSchedule} className="space-y-4">
+                {/* Quick Presets */}
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-medium text-neutral-500 uppercase tracking-wider">
+                    Quick Presets
+                  </Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SHIFT_PRESETS.map((preset) => {
+                      const active =
+                        schedAmIn === preset.scheduleAmIn &&
+                        schedAmOut === preset.scheduleAmOut &&
+                        schedPmIn === preset.schedulePmIn &&
+                        schedPmOut === preset.schedulePmOut;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => {
+                            setSchedAmIn(preset.scheduleAmIn);
+                            setSchedAmOut(preset.scheduleAmOut);
+                            setSchedPmIn(preset.schedulePmIn);
+                            setSchedPmOut(preset.schedulePmOut);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                            active
+                              ? "bg-blue-600 text-white shadow-sm"
+                              : "bg-[#EFF4FC] text-slate-700 hover:bg-blue-100 hover:text-blue-700"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Morning Shift */}
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5 space-y-2.5">
+                  <div className="text-xs font-semibold text-neutral-800">Morning Shift (AM)</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="sched-am-in" className="text-[11px] text-neutral-600">
+                        AM Time In
+                      </Label>
+                      <Input
+                        id="sched-am-in"
+                        type="time"
+                        required
+                        value={schedAmIn}
+                        onChange={(e) => setSchedAmIn(e.target.value)}
+                        className="h-9 rounded-xl bg-white border-neutral-200"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="sched-am-out" className="text-[11px] text-neutral-600">
+                        AM Time Out
+                      </Label>
+                      <Input
+                        id="sched-am-out"
+                        type="time"
+                        required
+                        value={schedAmOut}
+                        onChange={(e) => setSchedAmOut(e.target.value)}
+                        className="h-9 rounded-xl bg-white border-neutral-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Afternoon Shift */}
+                <div className="rounded-xl border border-neutral-200/80 bg-neutral-50/50 p-3.5 space-y-2.5">
+                  <div className="text-xs font-semibold text-neutral-800">Afternoon Shift (PM)</div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <Label htmlFor="sched-pm-in" className="text-[11px] text-neutral-600">
+                        PM Time In
+                      </Label>
+                      <Input
+                        id="sched-pm-in"
+                        type="time"
+                        required
+                        value={schedPmIn}
+                        onChange={(e) => setSchedPmIn(e.target.value)}
+                        className="h-9 rounded-xl bg-white border-neutral-200"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="sched-pm-out" className="text-[11px] text-neutral-600">
+                        PM Time Out
+                      </Label>
+                      <Input
+                        id="sched-pm-out"
+                        type="time"
+                        required
+                        value={schedPmOut}
+                        onChange={(e) => setSchedPmOut(e.target.value)}
+                        className="h-9 rounded-xl bg-white border-neutral-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Live Validation & Allowed Windows Preview */}
+                {(() => {
+                  const draft: ShiftSchedule = {
+                    scheduleAmIn: schedAmIn,
+                    scheduleAmOut: schedAmOut,
+                    schedulePmIn: schedPmIn,
+                    schedulePmOut: schedPmOut,
+                  };
+                  const check = validateShiftSchedule(draft);
+                  if (!check.valid) {
+                    return (
+                      <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{check.error}</span>
+                      </div>
+                    );
+                  }
+                  const windows = (["AM_IN", "AM_OUT", "PM_IN", "PM_OUT"] as const).map((k) =>
+                    getPunchWindowBounds(k, draft)
+                  );
+                  return (
+                    <div className="rounded-xl bg-blue-50/60 border border-blue-200/80 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-blue-900">Allowed Live Punch Windows</span>
+                        <span className="font-semibold text-blue-700 tabular-nums">
+                          {fmtHours(check.expectedDailyMinutes)} / day
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-blue-900/80 tabular-nums">
+                        {windows.map((w) => (
+                          <div key={w.action} className="flex items-center justify-between gap-1">
+                            <span className="font-medium text-blue-950">{w.shortLabel}:</span>
+                            <span>
+                              {w.windowStartLabel}–{w.windowEndLabel}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setScheduleModalOpen(false)}
+                    className="h-9 rounded-xl border-neutral-200"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={savingSchedule}
+                    className="h-9 rounded-xl px-4"
+                  >
+                    {savingSchedule ? "Saving..." : "Save Shift Schedule"}
+                  </Button>
+                </div>
+              </form>
             </DialogContent>
           </Dialog>
 
@@ -1764,7 +2121,7 @@ export function StudentDashboard({
             </div>
 
             {/* Full-Width Clean Narrative Reports Table */}
-            <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+            <Card className="overflow-hidden border-neutral-200/80">
               <Table>
                 <TableHeader>
                   <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
@@ -2071,7 +2428,7 @@ export function StudentDashboard({
           </div>
 
           {/* Full-Width Clean Compliance Table */}
-          <Card className="overflow-hidden border-neutral-200/80 shadow-none">
+          <Card className="overflow-hidden border-neutral-200/80">
             <Table>
               <TableHeader>
                 <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
