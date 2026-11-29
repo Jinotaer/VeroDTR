@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Info } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { AuthSplitShell, GoogleIcon } from "@/components/AuthSplitShell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/toast";
 
 const ERROR_MESSAGES: Record<string, string> = {
   google_not_configured:
@@ -18,13 +19,12 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 export default function LoginPage() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [nextParam, setNextParam] = useState<string>("");
-  const [error, setError] = useState<string | null>(null);
-  const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -33,20 +33,18 @@ export default function LoginPage() {
     const next = params.get("next");
     const reset = params.get("reset");
     if (errCode && ERROR_MESSAGES[errCode]) {
-      setError(ERROR_MESSAGES[errCode]);
+      toast.error(ERROR_MESSAGES[errCode]);
     }
     if (reset === "success") {
-      setInfoNotice("Your password has been updated. You can now sign in with your new password.");
+      toast.success("Your password has been updated. You can now sign in with your new password.");
     }
     if (next && next.startsWith("/")) {
       setNextParam(next);
     }
-  }, []);
+  }, [toast]);
 
   async function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setInfoNotice(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/login", {
@@ -56,14 +54,15 @@ export default function LoginPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Invalid email or password.");
+        toast.error(data.error || "Invalid email or password.");
         return;
       }
+      toast.success("Signed in successfully.");
       const destination = nextParam || data.redirectTo || "/student";
       router.push(destination);
       router.refresh();
     } catch {
-      setError("Network error while signing in.");
+      toast.error("Network error while signing in.");
     } finally {
       setLoading(false);
     }
@@ -90,20 +89,6 @@ export default function LoginPage() {
             Please sign in to your VeroDTR account.
           </p>
         </div>
-
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 leading-relaxed">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {infoNotice && (
-          <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs flex items-start gap-2.5 leading-relaxed">
-            <Info className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
-            <span>{infoNotice}</span>
-          </div>
-        )}
 
         {/* Email & Password Form */}
         <form onSubmit={handleFormSubmit} className="space-y-4">

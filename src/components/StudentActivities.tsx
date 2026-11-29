@@ -20,6 +20,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -320,7 +321,7 @@ export function StudentActivityDetail({ activityId }: { activityId: string }) {
   const [summary, setSummary] = useState("");
   const [commentOpen, setCommentOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { showNotice: setNotice } = useToast();
 
   const loadDetail = useCallback(async () => {
     const res = await fetch(`/api/activities/${activityId}`, { cache: "no-store" });
@@ -415,19 +416,6 @@ export function StudentActivityDetail({ activityId }: { activityId: string }) {
           Back to Narrative Reports
         </Link>
       </div>
-
-      {notice && (
-        <div
-          className={`p-3.5 rounded-xl border text-sm flex items-center gap-2 ${
-            notice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          {notice.type === "ok" ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
-          <span>{notice.text}</span>
-        </div>
-      )}
 
       {/* Google Classroom-style 2-Column Layout: Instructions + "Your Work" Card */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">

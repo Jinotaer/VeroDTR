@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { ToastProvider } from "@/components/ui/toast";
 
 export const metadata: Metadata = {
   title: "VeroDTR — OJT Attendance, DTR & Narrative Report System",
@@ -23,7 +24,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="font-sans">
       <body className="min-h-screen bg-background text-foreground">
-        {children}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );

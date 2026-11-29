@@ -16,6 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/toast";
 import { Textarea } from "@/components/ui/textarea";
 
 interface ReportDetail {
@@ -53,7 +54,7 @@ export function CoordinatorReportReview({
   );
   const [feedback, setFeedback] = useState(initialReport.feedback || "");
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { showNotice: setNotice } = useToast();
 
   const [previewLoading, setPreviewLoading] = useState(true);
   const [previewData, setPreviewData] = useState<{
@@ -217,33 +218,6 @@ export function CoordinatorReportReview({
           </Button>
         </div>
       </div>
-
-      {notice && (
-        <div
-          className={`p-3.5 rounded-xl border text-sm flex items-center justify-between gap-3 ${
-            notice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          <span className="flex items-center gap-2">
-            {notice.type === "ok" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            )}
-            {notice.text}
-          </span>
-          {notice.type === "ok" && (
-            <Link
-              href="/coordinator/reports"
-              className="text-xs font-semibold underline underline-offset-2 shrink-0"
-            >
-              Return to list &rarr;
-            </Link>
-          )}
-        </div>
-      )}
 
       {/* Full-Width Two-Column Reader (Scrollable) & Fixed Evaluation Layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 flex-1 min-h-0">

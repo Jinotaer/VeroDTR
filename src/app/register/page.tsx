@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { AuthSplitShell } from "@/components/AuthSplitShell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/toast";
 
 const ERROR_MESSAGES: Record<string, string> = {
   google_not_configured:
@@ -18,6 +19,7 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const toast = useToast();
   const [role, setRole] = useState<"STUDENT" | "COORDINATOR">("STUDENT");
   const [inviteCode, setInviteCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -28,7 +30,6 @@ export default function RegisterPage() {
     password: "",
     confirmPassword: "",
   });
-  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -40,15 +41,14 @@ export default function RegisterPage() {
       setInviteCode(code.toUpperCase());
     }
     if (errCode && ERROR_MESSAGES[errCode]) {
-      setError(ERROR_MESSAGES[errCode]);
+      toast.error(ERROR_MESSAGES[errCode]);
     }
-  }, []);
+  }, [toast]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     if (form.password !== form.confirmPassword) {
-      setError("Passwords do not match.");
+      toast.error("Passwords do not match.");
       return;
     }
     setLoading(true);
@@ -67,13 +67,14 @@ export default function RegisterPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Registration failed.");
+        toast.error(data.error || "Registration failed.");
         return;
       }
+      toast.success("Account created! Welcome to VeroDTR.");
       router.push(data.redirectTo || "/student");
       router.refresh();
     } catch {
-      setError("Network error while creating account.");
+      toast.error("Network error while creating account.");
     } finally {
       setLoading(false);
     }
@@ -96,13 +97,6 @@ export default function RegisterPage() {
           <div className="px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200/80 text-xs text-blue-800">
             Joining OJT Cohort with invite code{" "}
             <code className="font-mono font-bold text-blue-900">{inviteCode}</code>
-          </div>
-        )}
-
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 leading-relaxed">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
           </div>
         )}
 

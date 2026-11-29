@@ -3,9 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, AlertCircle, Users, Clock, Building2, ArrowRight } from "lucide-react";
+import { CheckCircle2, Users, Clock, Building2, ArrowRight } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 
 interface JoinCohortClientProps {
   cohort: {
@@ -29,25 +30,25 @@ interface JoinCohortClientProps {
 
 export function JoinCohortClient({ cohort, viewer }: JoinCohortClientProps) {
   const router = useRouter();
+  const toast = useToast();
   const [joining, setJoining] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function handleJoin() {
     setJoining(true);
-    setError(null);
     try {
       const res = await fetch(`/api/join/${encodeURIComponent(cohort.inviteCode)}`, {
         method: "POST",
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not join cohort.");
+        toast.error(data.error || "Could not join cohort.");
         return;
       }
+      toast.success(`Joined ${cohort.name}!`);
       router.push("/student");
       router.refresh();
     } catch {
-      setError("Network error while joining cohort.");
+      toast.error("Network error while joining cohort.");
     } finally {
       setJoining(false);
     }
@@ -100,13 +101,6 @@ export function JoinCohortClient({ cohort, viewer }: JoinCohortClientProps) {
               </div>
             </div>
           </div>
-
-          {error && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
 
           {viewer?.role === "STUDENT" ? (
             viewer.alreadyInCohort ? (

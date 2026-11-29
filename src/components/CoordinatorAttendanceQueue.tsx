@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SignaturePad } from "@/components/SignaturePad";
+import { useToast } from "@/components/ui/toast";
 
 interface AttendanceItem {
   id: string;
@@ -72,7 +73,7 @@ export function CoordinatorAttendanceQueue() {
   const [viewingProofLog, setViewingProofLog] = useState<AttendanceItem | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
   const [showSigPad, setShowSigPad] = useState(false);
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { showNotice: setNotice } = useToast();
 
   const loadData = useCallback(async () => {
     const [attRes, sigRes] = await Promise.all([
@@ -165,23 +166,6 @@ export function CoordinatorAttendanceQueue() {
 
   return (
     <div className="space-y-6">
-      {notice && (
-        <div
-          className={`p-3.5 rounded-xl border text-sm flex items-center gap-2 ${
-            notice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          {notice.type === "ok" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{notice.text}</span>
-        </div>
-      )}
-
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <div className="flex items-center gap-2.5">

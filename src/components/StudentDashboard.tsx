@@ -41,6 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { StudentOverviewCharts } from "@/components/StudentOverviewCharts";
+import { useToast } from "@/components/ui/toast";
 import {
   AttendanceEvidenceCapture,
   CapturedEvidence,
@@ -212,7 +213,7 @@ export function StudentDashboard({
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [capturedEvidence, setCapturedEvidence] = useState<CapturedEvidence | null>(null);
   const [viewingEvidenceLog, setViewingEvidenceLog] = useState<AttendanceLog | null>(null);
-  const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const { showNotice: setNotice } = useToast();
 
   const [reportTitle, setReportTitle] = useState("");
   const [reportType, setReportType] = useState("WEEKLY");
@@ -617,23 +618,6 @@ export function StudentDashboard({
 
   return (
     <div className="space-y-6">
-      {notice && (
-        <div
-          className={`p-3.5 rounded-xl border text-sm flex items-center gap-2 ${
-            notice.type === "ok"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          {notice.type === "ok" ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{notice.text}</span>
-        </div>
-      )}
-
       {section === "overview" && (
         <div className="space-y-6">
           {/* Pending Email Cohort Invitations */}

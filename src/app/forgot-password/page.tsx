@@ -4,9 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  AlertCircle,
   ArrowLeft,
-  CheckCircle2,
   Eye,
   EyeOff,
   KeyRound,
@@ -16,11 +14,13 @@ import {
 import { AuthSplitShell } from "@/components/AuthSplitShell";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/toast";
 
 type Step = "email" | "code" | "password";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
+  const toast = useToast();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -30,13 +30,9 @@ export default function ForgotPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   async function handleRequestCode(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setNotice(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/forgot-password", {
@@ -46,19 +42,17 @@ export default function ForgotPasswordPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not send verification code.");
+        toast.error(data.error || "Could not send verification code.");
         return;
       }
       if (data.devFallback && data.devCode) {
-        setNotice(
-          `Gmail SMTP is not configured in .env yet — local dev code: ${data.devCode}`
-        );
+        toast.info(`Gmail SMTP not set in .env yet — dev code: ${data.devCode}`);
       } else {
-        setNotice(`We sent a 6-digit verification code to ${email}. Check your Gmail inbox.`);
+        toast.success(`Verification code sent to ${email}. Check your Gmail inbox.`);
       }
       setStep("code");
     } catch {
-      setError("Network error while sending code.");
+      toast.error("Network error while sending code.");
     } finally {
       setLoading(false);
     }
@@ -66,7 +60,6 @@ export default function ForgotPasswordPage() {
 
   async function handleVerifyCode(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/verify-reset-code", {
@@ -76,14 +69,14 @@ export default function ForgotPasswordPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Invalid verification code.");
+        toast.error(data.error || "Invalid verification code.");
         return;
       }
       setResetToken(data.resetToken);
-      setNotice("Code verified! Create your new password below.");
+      toast.success("Code verified! Create your new password.");
       setStep("password");
     } catch {
-      setError("Network error while verifying code.");
+      toast.error("Network error while verifying code.");
     } finally {
       setLoading(false);
     }
@@ -91,13 +84,12 @@ export default function ForgotPasswordPage() {
 
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters.");
+      toast.error("Password must be at least 6 characters.");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError("Passwords do not match.");
+      toast.error("Passwords do not match.");
       return;
     }
     setLoading(true);
@@ -109,12 +101,12 @@ export default function ForgotPasswordPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not reset password.");
+        toast.error(data.error || "Could not reset password.");
         return;
       }
       router.push("/login?reset=success");
     } catch {
-      setError("Network error while updating password.");
+      toast.error("Network error while updating password.");
     } finally {
       setLoading(false);
     }
@@ -140,20 +132,6 @@ export default function ForgotPasswordPage() {
               : "Choose a strong new password for your VeroDTR account."}
           </p>
         </div>
-
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5 leading-relaxed">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {notice && (
-          <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-xs flex items-start gap-2.5 leading-relaxed">
-            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-blue-600" />
-            <span>{notice}</span>
-          </div>
-        )}
 
         {/* STEP 1: EMAIL */}
         {step === "email" && (
@@ -221,8 +199,6 @@ export default function ForgotPasswordPage() {
                 onClick={() => {
                   setStep("email");
                   setCode("");
-                  setError(null);
-                  setNotice(null);
                 }}
                 className="hover:text-slate-800 transition"
               >

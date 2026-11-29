@@ -7,7 +7,7 @@ import { generateCohortCode } from "@/lib/cohorts";
 const createCohortSchema = z.object({
   name: z.string().min(2).max(120),
   course: z.string().min(2).max(120),
-  section: z.string().min(1).max(60),
+  section: z.string().max(60).optional(),
   academicTerm: z.string().min(2).max(80).default("1st Sem 2026–2027"),
   requiredHours: z.coerce.number().int().min(40).max(2000).default(500),
 });
@@ -90,13 +90,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Please check all required cohort fields." }, { status: 400 });
   }
 
-  const inviteCode = await generateUniqueCohortCode(parsed.data.section || parsed.data.name);
+  const resolvedSection = parsed.data.section?.trim() || parsed.data.name.trim();
+  const inviteCode = await generateUniqueCohortCode(resolvedSection);
 
   const cohort = await prisma.ojtCohort.create({
     data: {
       name: parsed.data.name.trim(),
       course: parsed.data.course.trim(),
-      section: parsed.data.section.trim(),
+      section: resolvedSection,
       academicTerm: parsed.data.academicTerm.trim(),
       requiredHours: parsed.data.requiredHours,
       inviteCode,
