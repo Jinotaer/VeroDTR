@@ -10,10 +10,11 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "VeroDTR — OJT Attendance, DTR & Narrative Report System",
+  title: "VeroDTR",
   description:
     "Verified On-the-Job Training monitoring system with live watermarked attendance, CSC Form 48 PDF/Excel exports, tamper-evident QR verification, and multi-file narrative reports.",
   applicationName: "VeroDTR",
+  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "VeroDTR",

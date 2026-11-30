@@ -96,11 +96,7 @@ export function HeroGadgetShowcase({
 
         {/* FRONT MAIN DEVICE — iPad / Tablet Portal */}
         <div
-          className="relative z-20 mx-auto md:ml-auto md:mr-4 lg:mr-6 w-full md:w-[80%] lg:w-[78%] select-none"
-          style={{
-            transform: "perspective(1600px) rotateX(8deg) skewX(4.5deg)",
-            transformOrigin: "top center",
-          }}
+          className="relative z-20 mx-auto md:ml-auto md:mr-4 lg:mr-6 w-full md:w-[80%] lg:w-[78%] select-none md:[transform:perspective(1600px)_rotateX(8deg)_skewX(4.5deg)] md:[transform-origin:top_center]"
         >
           <div className="rounded-[28px] sm:rounded-[34px] bg-slate-950 p-2 sm:p-3 ring-2 ring-slate-300/90 shadow-none md:shadow-[-20px_18px_36px_-10px_rgba(15,23,42,0.18)]">
             <div className="rounded-[20px] sm:rounded-[24px] bg-[#F6F8FC] overflow-hidden text-left grid grid-cols-1 sm:grid-cols-12 min-h-[470px] sm:min-h-[510px] border border-slate-200/70">
@@ -176,8 +172,8 @@ export function HeroGadgetShowcase({
 
                 {/* Dashboard Body */}
                 <div className="p-4 sm:p-5 space-y-3.5">
-                  {/* Title + Action Buttons (always single row on sm+) */}
-                  <div className="flex items-center justify-between gap-3">
+                  {/* Title + Action Buttons (stacked cleanly on mobile, single row on sm+) */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div className="min-w-0">
                       <div className="text-sm sm:text-base font-bold text-slate-950 tracking-tight">
                         OJT Overview
