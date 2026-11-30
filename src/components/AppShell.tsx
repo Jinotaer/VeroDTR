@@ -339,7 +339,7 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F4F7FC] text-slate-900">
+    <div className="min-h-screen flex bg-white lg:bg-[#F4F7FC] text-slate-900">
       {/* Desktop Sidebar (Expanded vs Seamless Collapsed Icon Rail) */}
       <aside
         className={cn(
@@ -363,11 +363,11 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
         </div>
       )}
 
-      {/* Inset Rounded White Main Sheet */}
-      <div className="flex-1 min-w-0 p-2 sm:p-3 flex flex-col">
-        <div className="flex-1 bg-white rounded-2xl border border-neutral-200/80 shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col overflow-hidden">
+      {/* Full-Bleed on Mobile/Portrait Tablet; Inset Rounded White Sheet on Desktop/Landscape Tablet (lg+) */}
+      <div className="flex-1 min-w-0 p-0 lg:p-3 flex flex-col">
+        <div className="flex-1 bg-white rounded-none border-0 shadow-none lg:rounded-2xl lg:border lg:border-neutral-200/80 lg:shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex flex-col lg:overflow-hidden">
           {/* Clean Breadcrumb Top Bar */}
-          <header className="px-6 sm:px-8 pt-5 pb-4 flex items-center justify-between gap-4 border-b border-neutral-100">
+          <header className="sticky top-0 z-20 bg-white/95 backdrop-blur-sm lg:static px-4 sm:px-6 lg:px-8 py-3.5 lg:pt-5 lg:pb-4 flex items-center justify-between gap-4 border-b border-neutral-100">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -396,7 +396,7 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
           </header>
 
           {/* Main Page Content */}
-          <main className="flex-1 px-6 sm:px-8 py-6 w-full">{children}</main>
+          <main className="flex-1 px-4 sm:px-6 lg:px-8 py-5 lg:py-6 w-full">{children}</main>
         </div>
       </div>
     </div>

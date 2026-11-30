@@ -773,7 +773,7 @@ export function StudentDashboard({
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">
                     Enter the invite code from your Department OJT Coordinator (e.g.{" "}
-                    <code className="font-mono font-semibold text-blue-700">CCS-2026-VERO</code>) to receive narrative report bins and attendance approvals.
+                    <code className="font-mono font-semibold text-blue-700">CCS-2026-VERO</code>) to receive narrative report bins and OJT monitoring.
                   </p>
                 </div>
                 <form onSubmit={handleJoinDepartment} className="flex items-center gap-2 shrink-0">
