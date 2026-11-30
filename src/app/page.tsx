@@ -4,6 +4,7 @@ import { getSessionUser, roleHomePath } from "@/lib/auth";
 import { LandingFaq } from "@/components/LandingFaq";
 import { BrandLogo } from "@/components/BrandLogo";
 import { HeroGadgetShowcase } from "@/components/HeroGadgetShowcase";
+import { PwaInstallButton } from "@/components/PwaInstallButton";
 import {
   Clock,
   ArrowUpRight,
@@ -81,12 +82,12 @@ export default async function HomePage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-5">
             <Link
               href="/login"
               className="text-xs sm:text-sm font-medium text-slate-700 hover:text-blue-700 transition"
             >
-              Log in
+              Sign in
             </Link>
             <Link
               href="/register"
@@ -108,12 +109,7 @@ export default async function HomePage() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/register"
-              className="px-6 py-2.5 rounded-full text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-[0_6px_20px_rgba(37,99,235,0.32)]"
-            >
-              Get Started Free
-            </Link>
+            <PwaInstallButton variant="hero" />
             <Link
               href="/login"
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold bg-slate-950 text-white hover:bg-slate-800 transition shadow-sm"
@@ -464,12 +460,7 @@ export default async function HomePage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <Link
-              href="/register"
-              className="px-6 py-3 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition shadow-sm"
-            >
-              Create Account
-            </Link>
+            <PwaInstallButton variant="banner" />
             <Link
               href="/login"
               className="px-6 py-3 rounded-full bg-white text-slate-900 border border-slate-200 text-sm font-semibold hover:bg-slate-50 transition"
