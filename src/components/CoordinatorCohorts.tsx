@@ -666,9 +666,9 @@ export function CoordinatorCohorts() {
           </DialogHeader>
 
           {inviteCohort && (
-            <div className="space-y-5 pt-1">
+            <div className="space-y-5 pt-1 min-w-0 w-full">
               {/* Section 1: Shareable Link & Join Code */}
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 min-w-0">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
                     <Link2 className="w-3.5 h-3.5 text-blue-600" />
@@ -689,9 +689,9 @@ export function CoordinatorCohorts() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 w-full">
                   <div className="flex-1 min-w-0 h-10 rounded-xl bg-slate-50 border border-slate-200/90 px-3 flex items-center overflow-hidden">
-                    <span className="text-xs font-mono text-slate-600 truncate select-all">
+                    <span className="block w-full text-xs font-mono text-slate-600 truncate select-all">
                       {typeof window !== "undefined"
                         ? `${window.location.origin}/join/${inviteCohort.inviteCode}`
                         : `/join/${inviteCohort.inviteCode}`}
