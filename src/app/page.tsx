@@ -103,23 +103,22 @@ export default async function HomePage() {
             Verified OJT Monitoring Built for Modern Campuses
           </h1>
           <p className="mt-5 text-sm sm:text-base text-slate-600 max-w-xl mx-auto leading-relaxed">
-            Effortlessly track watermarked AM/PM attendance, export tamper-proof CSC Form 48 DTRs,
-            and manage Classroom-style narrative report submissions in minutes.
+            Track watermarked AM/PM attendance with custom shift guardrails, export tamper-proof
+            CSC Form 48 DTRs, and manage multi-file narrative report submissions in one workspace.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
-              href="/login"
+              href="/register"
               className="px-6 py-2.5 rounded-full text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shadow-[0_6px_20px_rgba(37,99,235,0.32)]"
             >
-              Try Demo Workspace
+              Get Started Free
             </Link>
             <Link
-              href="/register"
+              href="/login"
               className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full text-sm font-semibold bg-slate-950 text-white hover:bg-slate-800 transition shadow-sm"
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              Create Student Account
+              Sign In to Portal
             </Link>
           </div>
 
@@ -136,8 +135,8 @@ export default async function HomePage() {
               The OJT Challenge Every Campus Faces
             </h2>
             <p className="mt-3 text-sm text-slate-500 leading-relaxed">
-              Paper logbooks, manual CSC Form 48 spreadsheets, and messy Messenger file drops slow
-              down students, supervisors, and coordinators alike.
+              Paper logbooks, manual CSC Form 48 spreadsheets, and messy chat file drops slow down
+              both OJT students and university coordinators.
             </p>
           </div>
           <Link
@@ -190,8 +189,8 @@ export default async function HomePage() {
                 <h3 className="text-sm font-bold text-white">Tamper-Proof Photo Evidence</h3>
               </div>
               <p className="mt-3 text-xs text-blue-50/95 leading-relaxed">
-                Stop gallery cheating with built-in live camera capture that automatically burns the
-                exact timestamp, GPS location, and trust badge right into the attendance photo.
+                Require live watermarked photo proof on every shift with custom AM/PM punch windows
+                that burn the timestamp, GPS location, and SHA-256 hash into each photo.
               </p>
             </div>
             <div className="rounded-2xl bg-white text-slate-900 p-4 shadow-sm">
@@ -221,8 +220,8 @@ export default async function HomePage() {
                 <h3 className="text-sm font-bold text-slate-950">Scattered Narrative Reports</h3>
               </div>
               <p className="mt-3 text-xs text-slate-600 leading-relaxed">
-                Classroom-style submission bins notify every student instantly, let them Turn In or
-                Unsubmit, and let coordinators read PDF &amp; DOCX files inline with sticky grading.
+                Cohort-scoped submission bins notify students instantly, support multi-file uploads
+                with an in-system document viewer, and let coordinators grade PDF, DOCX, TXT, and images inline.
               </p>
             </div>
             <div className="rounded-2xl bg-white border border-slate-200/80 p-4">
@@ -252,8 +251,8 @@ export default async function HomePage() {
               All the Tools You Need for Verified DTR &amp; OJT Monitoring
             </h2>
             <p className="mt-3 text-sm text-slate-500 leading-relaxed">
-              Every daily punch, verifiable DTR export, narrative submission, and supervisor
-              signature unified in one crisp workspace.
+              Every daily punch, verifiable DTR export, cohort invite, and narrative submission
+              unified in one crisp workspace.
             </p>
           </div>
 
@@ -304,10 +303,10 @@ export default async function HomePage() {
                   live Projected Finish Date skipping weekends.
                 </p>
                 <Link
-                  href="/login"
+                  href="/register"
                   className="mt-5 inline-flex items-center px-4 py-2 rounded-full bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition shadow-sm"
                 >
-                  Try Demo Free
+                  Get Started
                 </Link>
               </div>
             </div>
@@ -330,13 +329,13 @@ export default async function HomePage() {
                 </div>
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-950">Classroom Submission Bins</h3>
+                <h3 className="text-base font-bold text-slate-950">Narrative Submission Bins</h3>
                 <p className="mt-1.5 text-xs text-slate-500 leading-relaxed">
-                  Coordinators post narrative report bins with due dates, students receive instant
-                  bell notifications, and files preview cleanly inline.
+                  Coordinators post deadline-tracked bins per cohort, students upload multiple files
+                  with an in-system previewer, and coordinators grade inline.
                 </p>
                 <Link
-                  href="/login"
+                  href="/register"
                   className="mt-5 inline-flex items-center px-4 py-2 rounded-full border border-slate-200 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition"
                 >
                   Explore Portals
@@ -347,14 +346,14 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* SECTION 4 — Role Portals (Echoing Relink's Glass Plan Cards) */}
+      {/* SECTION 4 — Role Portals */}
       <section id="roles" className="max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-24">
         <div className="text-center max-w-xl mx-auto">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-950">
-            Three Dedicated Portals
+            Two Dedicated Portals
           </h2>
           <p className="mt-3 text-sm text-slate-500">
-            Every stakeholder gets a focused workspace designed for their exact OJT responsibilities.
+            Built specifically for OJT students and university coordinators with zero clutter.
           </p>
         </div>
 
@@ -367,14 +366,14 @@ export default async function HomePage() {
               </div>
               <h3 className="mt-4 text-lg font-bold text-slate-950">OJT Student</h3>
               <p className="mt-1 text-xs text-slate-500">
-                Join your college department via invite code, log live attendance, and export verified DTRs.
+                Join your OJT cohort, log shift-guarded attendance, and export print-ready DTRs.
               </p>
               <ul className="mt-5 space-y-2.5 text-xs text-slate-600">
                 {[
-                  "Join your department workspace with a Coordinator invite code",
-                  "Live 1-Tap AM/PM punch with auto-watermarked photo proof",
-                  "One-click CSC Form 48 PDF & Excel export with SHA-256 QR",
-                  "Submit & revise narrative reports with live status notifications",
+                  "Join your cohort via invite link or dashboard invitation",
+                  "Custom AM/PM shift schedule with required watermarked photo proof",
+                  "One-click CSC Form 48 PDF & Excel export with SHA-256 QR code",
+                  "Attach multiple narrative report files & preview them in-system",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -384,10 +383,10 @@ export default async function HomePage() {
               </ul>
             </div>
             <Link
-              href="/login"
+              href="/register"
               className="w-full py-2.5 rounded-full border border-slate-200 bg-white text-center text-xs font-semibold text-slate-900 hover:bg-slate-50 transition"
             >
-              Open Student Demo
+              Create Student Account
             </Link>
           </div>
 
@@ -404,14 +403,14 @@ export default async function HomePage() {
               </div>
               <h3 className="mt-4 text-lg font-bold text-slate-950">Department OJT Coordinator</h3>
               <p className="mt-1 text-xs text-slate-600">
-                Each college department manages its own interns, attendance approvals, and report grading.
+                Organize OJT cohorts, monitor live attendance proofs, and grade narrative reports inline.
               </p>
               <ul className="mt-5 space-y-2.5 text-xs text-slate-700">
                 {[
-                  "Unique Department Join Code & link to invite your college interns",
-                  "Approve LIVE PUNCH attendance proofs & review MANUAL requests",
-                  "Create Narrative Report bins & grade PDF/DOCX/TXT inline",
-                  "Embed DTR digital signature & audit SHA-256 QR snapshots",
+                  "Create OJT cohorts & invite students via email or shareable link",
+                  "Monitor Live Punch vs. Manual Entry logs & inspect photo proofs",
+                  "Post submission bins & review multi-file reports directly in-browser",
+                  "Audit exported CSC Form 48 DTRs via SHA-256 QR verification",
                 ].map((line) => (
                   <li key={line} className="flex items-start gap-2">
                     <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -421,10 +420,10 @@ export default async function HomePage() {
               </ul>
             </div>
             <Link
-              href="/login"
+              href="/register"
               className="w-full py-2.5 rounded-full bg-blue-600 text-white text-center text-xs font-semibold hover:bg-blue-700 transition shadow-sm"
             >
-              Open Coordinator Demo
+              Create Coordinator Account
             </Link>
           </div>
         </div>
@@ -438,14 +437,13 @@ export default async function HomePage() {
               Frequently Asked Questions
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Everything students, industry supervisors, and university coordinators need to know
-              about running VeroDTR.
+              Everything students and university OJT coordinators need to know about running VeroDTR.
             </p>
             <Link
-              href="/login"
+              href="/register"
               className="inline-flex items-center px-5 py-2.5 rounded-full bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition shadow-sm"
             >
-              Launch Demo
+              Get Started
             </Link>
           </div>
           <div className="lg:col-span-8">
@@ -462,21 +460,21 @@ export default async function HomePage() {
               Ready to launch VeroDTR on your campus?
             </h2>
             <p className="mt-2 text-sm text-slate-600">
-              Try all three demo portals right now—no setup required.
+              Create your coordinator or student account and start tracking verified OJT hours in minutes.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <Link
-              href="/login"
+              href="/register"
               className="px-6 py-3 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition shadow-sm"
             >
-              Open Demo Workspace
+              Create Account
             </Link>
             <Link
-              href="/register"
+              href="/login"
               className="px-6 py-3 rounded-full bg-white text-slate-900 border border-slate-200 text-sm font-semibold hover:bg-slate-50 transition"
             >
-              Create Account
+              Sign In
             </Link>
           </div>
         </div>
