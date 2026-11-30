@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { readUploadedFile } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -30,14 +29,8 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const uploadsRoot = path.resolve(process.cwd(), "uploads");
-  const fullPath = path.resolve(uploadsRoot, doc.filePath);
-  if (!fullPath.startsWith(uploadsRoot)) {
-    return NextResponse.json({ error: "Invalid file path." }, { status: 400 });
-  }
-
   try {
-    const fileBuffer = await fs.readFile(fullPath);
+    const fileBuffer = await readUploadedFile(doc.filePath);
     return new NextResponse(new Uint8Array(fileBuffer), {
       status: 200,
       headers: {

@@ -13,6 +13,7 @@ interface AttendanceEvidenceCaptureProps {
   studentLabel: string;
   value: CapturedEvidence | null;
   onChange: (val: CapturedEvidence | null) => void;
+  required?: boolean;
 }
 
 function burnWatermark(
@@ -93,6 +94,7 @@ export function AttendanceEvidenceCapture({
   studentLabel,
   value,
   onChange,
+  required = true,
 }: AttendanceEvidenceCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -187,7 +189,8 @@ export function AttendanceEvidenceCapture({
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-neutral-700 flex items-center gap-1.5">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          Attendance Photo Proof{" "}
+          Attendance Photo Proof
+          {required && <span className="text-rose-500">*</span>}{" "}
           <span className="text-neutral-400 font-normal">(auto-watermarked)</span>
         </span>
         {value && (

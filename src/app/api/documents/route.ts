@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { saveUploadedFile } from "@/lib/storage";
 
 const ALLOWED_TYPES = new Set(["MOA", "ENDORSEMENT", "RESUME", "MEDICAL", "CONSENT"]);
 const ALLOWED_EXT = new Set([".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg"]);
@@ -53,10 +53,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Allowed formats: PDF, DOC, DOCX, PNG, JPG." }, { status: 400 });
     }
 
-    const uploadDir = path.join(process.cwd(), "uploads", "documents");
-    await fs.mkdir(uploadDir, { recursive: true });
     const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-    await fs.writeFile(path.join(uploadDir, storedName), Buffer.from(await file.arrayBuffer()));
+    await saveUploadedFile(
+      `documents/${storedName}`,
+      Buffer.from(await file.arrayBuffer()),
+      file.type || "application/octet-stream"
+    );
 
     const doc = await prisma.complianceDocument.upsert({
       where: {

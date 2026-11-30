@@ -60,7 +60,7 @@ export async function GET(request: Request) {
   const cumulativeMinutes = student.attendanceLogs
     .filter((l) => l.status !== "REJECTED")
     .reduce((acc, l) => acc + l.renderedMinutes, 0);
-  const approvedDays = monthLogs.filter((l) => l.status === "APPROVED").length;
+  const approvedDays = monthLogs.length;
 
   const payloadHash = computeDtrPayloadHash(
     student.studentNumber,
@@ -105,7 +105,7 @@ export async function GET(request: Request) {
     companyAddress: student.company?.address || "",
     supervisorName:
       student.supervisorName || student.coordinator?.fullName || "Department OJT Coordinator",
-    supervisorSignatureDataUrl: student.coordinator?.signatureDataUrl ?? null,
+    supervisorSignatureDataUrl: null,
     month,
     requiredHours: student.requiredHours,
     cumulativeMinutes,

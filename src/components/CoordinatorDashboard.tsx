@@ -120,6 +120,9 @@ export function CoordinatorDashboard({
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [documents, setDocuments] = useState<ComplianceDocItem[]>([]);
   const [snapshots, setSnapshots] = useState<DtrSnapshotItem[]>([]);
+  const [attendanceLogs, setAttendanceLogs] = useState<
+    Array<{ date: string; renderedMinutes: number; entryMode?: string; status: string }>
+  >([]);
   const { showNotice: setNotice } = useToast();
 
   const [reviewDrafts, setReviewDrafts] = useState<
@@ -168,14 +171,16 @@ export function CoordinatorDashboard({
   }
 
   const loadData = useCallback(async () => {
-    const [stuRes, repRes, docRes, snapRes] = await Promise.all([
+    const [stuRes, repRes, docRes, snapRes, attRes] = await Promise.all([
       fetch("/api/coordinator/students"),
       fetch("/api/reports"),
       fetch("/api/documents"),
       fetch("/api/dtr/snapshots"),
+      fetch("/api/attendance"),
     ]);
 
     if (stuRes.ok) setStudents((await stuRes.json()).students || []);
+    if (attRes.ok) setAttendanceLogs((await attRes.json()).logs || []);
     if (repRes.ok) {
       const list: ReportItem[] = (await repRes.json()).reports || [];
       setReports(list);
@@ -332,8 +337,13 @@ export function CoordinatorDashboard({
             </Card>
           </div>
 
-          {/* Interactive shadcn/ui Charts */}
-          <CoordinatorOverviewCharts students={students} reports={reports} />
+          {/* Coordinator-Specific Analytics: 14-Day Attendance Trend + Intern Progress & Pipelines */}
+          <CoordinatorOverviewCharts
+            students={students}
+            reports={reports}
+            documents={documents}
+            attendanceLogs={attendanceLogs}
+          />
 
           {/* Recent Submissions Table */}
           <Card className="overflow-hidden border-neutral-200/80">

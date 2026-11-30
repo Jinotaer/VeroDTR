@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -26,8 +26,11 @@ export default function LoginPage() {
   const [keepSignedIn, setKeepSignedIn] = useState(true);
   const [nextParam, setNextParam] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const handledQueryRef = useRef(false);
 
   useEffect(() => {
+    if (handledQueryRef.current) return;
+    handledQueryRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const errCode = params.get("error");
     const next = params.get("next");

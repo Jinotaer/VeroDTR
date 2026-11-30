@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import JSZip from "jszip";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { readUploadedFile } from "@/lib/storage";
 
 function extractDocxText(xml: string): string {
   // Split by Word paragraphs (<w:p ...>...</w:p>) and extract text runs (<w:t ...>...</w:t>)
@@ -72,12 +72,6 @@ export async function GET(
     targetFilePath = att.filePath;
   }
 
-  const uploadsRoot = path.resolve(process.cwd(), "uploads");
-  const fullPath = path.resolve(uploadsRoot, targetFilePath);
-  if (!fullPath.startsWith(uploadsRoot)) {
-    return NextResponse.json({ error: "Invalid file path." }, { status: 400 });
-  }
-
   const ext = path.extname(targetFileName).toLowerCase();
   const inlineUrl = attachmentId
     ? `/api/reports/${report.id}/download?inline=1&attachmentId=${encodeURIComponent(attachmentId)}`
@@ -101,7 +95,7 @@ export async function GET(
     }
 
     if (ext === ".txt") {
-      const text = await fs.readFile(fullPath, "utf8");
+      const text = (await readUploadedFile(targetFilePath)).toString("utf8");
       return NextResponse.json({
         kind: "text",
         text,
@@ -110,7 +104,7 @@ export async function GET(
     }
 
     if (ext === ".docx") {
-      const buf = await fs.readFile(fullPath);
+      const buf = await readUploadedFile(targetFilePath);
       const zip = await JSZip.loadAsync(buf);
       const docXmlFile = zip.file("word/document.xml");
       if (!docXmlFile) {

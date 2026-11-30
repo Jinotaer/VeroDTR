@@ -36,24 +36,16 @@ interface StudentOverviewChartsProps {
 }
 
 const barChartConfig: ChartConfig = {
-  approvedHrs: {
-    label: "Approved",
-    color: "#2563eb", // Relink Royal Blue
-  },
-  pendingHrs: {
-    label: "Pending",
-    color: "#93c5fd", // Soft Cloud Sky Blue
+  renderedHrs: {
+    label: "Rendered",
+    color: "#2563eb",
   },
 };
 
 const donutChartConfig: ChartConfig = {
-  approved: {
-    label: "Approved",
+  rendered: {
+    label: "Rendered",
     color: "#2563eb",
-  },
-  pending: {
-    label: "Pending",
-    color: "#93c5fd",
   },
   remaining: {
     label: "Remaining",
@@ -82,19 +74,21 @@ export function StudentOverviewCharts({
         const hrs = Math.round((l.renderedMinutes / 60) * 100) / 100;
         return {
           label,
-          approvedHrs: l.status === "APPROVED" ? hrs : 0,
-          pendingHrs: l.status === "PENDING" ? hrs : 0,
+          renderedHrs: hrs,
         };
       });
   }, [logs]);
 
-  const approvedHrs = Math.round((approvedMinutes / 60) * 10) / 10;
-  const pendingHrs = Math.round((pendingMinutes / 60) * 10) / 10;
+  const renderedTotalMinutes = logs
+    .filter((l) => l.status !== "REJECTED")
+    .reduce((acc, l) => acc + l.renderedMinutes, 0);
+  const renderedHrs = Math.round(
+    (Math.max(renderedTotalMinutes, approvedMinutes + pendingMinutes) / 60) * 10
+  ) / 10;
   const remainingHrs = Math.round((remainingMinutes / 60) * 10) / 10;
 
   const pieData = [
-    { name: "approved", label: "Approved", value: Math.max(0, approvedHrs), color: "#2563eb" },
-    { name: "pending", label: "Pending", value: Math.max(0, pendingHrs), color: "#93c5fd" },
+    { name: "rendered", label: "Rendered", value: Math.max(0, renderedHrs), color: "#2563eb" },
     {
       name: "remaining",
       label: "Remaining",
@@ -119,11 +113,7 @@ export function StudentOverviewCharts({
           <div className="hidden sm:flex items-center gap-3 text-xs text-neutral-500">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-              Approved
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-blue-300" />
-              Pending
+              Rendered Hours
             </span>
           </div>
         </CardHeader>
@@ -156,16 +146,8 @@ export function StudentOverviewCharts({
                   content={<ChartTooltipContent unit=" hrs" />}
                 />
                 <Bar
-                  dataKey="approvedHrs"
-                  stackId="hrs"
-                  fill="var(--color-approvedHrs)"
-                  radius={[8, 8, 8, 8]}
-                  maxBarSize={26}
-                />
-                <Bar
-                  dataKey="pendingHrs"
-                  stackId="hrs"
-                  fill="var(--color-pendingHrs)"
+                  dataKey="renderedHrs"
+                  fill="#2563eb"
                   radius={[8, 8, 8, 8]}
                   maxBarSize={26}
                 />
@@ -213,29 +195,20 @@ export function StudentOverviewCharts({
             </div>
           </div>
 
-          <div className="w-full grid grid-cols-3 gap-2 pt-3 border-t border-neutral-100 text-center">
+          <div className="w-full grid grid-cols-2 gap-2 pt-3 border-t border-neutral-100 text-center">
             <div>
               <div className="flex items-center justify-center gap-1 text-[11px] text-neutral-500">
                 <span className="w-2 h-2 rounded-full bg-blue-600" />
-                Approved
+                Rendered
               </div>
               <div className="text-xs font-semibold tabular-nums text-neutral-900 mt-0.5">
-                {approvedHrs}h
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center justify-center gap-1 text-[11px] text-neutral-500">
-                <span className="w-2 h-2 rounded-full bg-blue-300" />
-                Pending
-              </div>
-              <div className="text-xs font-semibold tabular-nums text-neutral-900 mt-0.5">
-                {pendingHrs}h
+                {renderedHrs}h
               </div>
             </div>
             <div>
               <div className="flex items-center justify-center gap-1 text-[11px] text-neutral-500">
                 <span className="w-2 h-2 rounded-full bg-neutral-200" />
-                Left
+                Remaining
               </div>
               <div className="text-xs font-semibold tabular-nums text-neutral-900 mt-0.5">
                 {remainingHrs}h

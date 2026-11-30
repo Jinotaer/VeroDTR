@@ -4,6 +4,9 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { sendPasswordResetCodeEmail } from "@/lib/mailer";
 
+const MAX_REQUESTS_PER_WINDOW = 3;
+const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
 const requestSchema = z.object({
   email: z.string().email(),
 });
@@ -30,6 +33,35 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "No VeroDTR account was found with that email address." },
         { status: 404 }
+      );
+    }
+
+    // Database-backed rate limit: max 3 reset code requests per 15 minutes per email
+    const windowStart = new Date(Date.now() - RATE_LIMIT_WINDOW_MS);
+    const recentCodes = await prisma.passwordResetCode.findMany({
+      where: {
+        email,
+        createdAt: { gte: windowStart },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { createdAt: true },
+    });
+
+    if (recentCodes.length >= MAX_REQUESTS_PER_WINDOW) {
+      const oldestMs = recentCodes[0].createdAt.getTime();
+      const retryAfterSec = Math.max(
+        1,
+        Math.ceil((oldestMs + RATE_LIMIT_WINDOW_MS - Date.now()) / 1000)
+      );
+      const waitMins = Math.ceil(retryAfterSec / 60);
+      return NextResponse.json(
+        {
+          error: `Too many reset code requests (limit: ${MAX_REQUESTS_PER_WINDOW} per 15 minutes). Please try again in ${waitMins} minute${waitMins === 1 ? "" : "s"}.`,
+        },
+        {
+          status: 429,
+          headers: { "Retry-After": String(retryAfterSec) },
+        }
       );
     }
 

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { readUploadedFile } from "@/lib/storage";
 
 export async function GET(
   request: Request,
@@ -48,12 +48,6 @@ export async function GET(
     targetMimeType = att.mimeType;
   }
 
-  const uploadsRoot = path.resolve(process.cwd(), "uploads");
-  const fullPath = path.resolve(uploadsRoot, targetFilePath);
-  if (!fullPath.startsWith(uploadsRoot)) {
-    return NextResponse.json({ error: "Invalid file path." }, { status: 400 });
-  }
-
   const ext = path.extname(targetFileName).toLowerCase();
   const contentType =
     ext === ".pdf"
@@ -69,7 +63,7 @@ export async function GET(
       : targetMimeType || "application/octet-stream";
 
   try {
-    const fileBuffer = await fs.readFile(fullPath);
+    const fileBuffer = await readUploadedFile(targetFilePath);
     const safeFileName = targetFileName.replace(/"/g, "");
     return new NextResponse(new Uint8Array(fileBuffer), {
       status: 200,

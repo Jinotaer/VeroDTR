@@ -399,6 +399,13 @@ export function StudentDashboard({
   }, []);
 
   async function handlePunch(action: "AM_IN" | "AM_OUT" | "PM_IN" | "PM_OUT") {
+    if (!capturedEvidence && !todayLog?.evidencePath) {
+      setNotice({
+        type: "err",
+        text: "Photo proof is required. Please capture or upload a photo before punching.",
+      });
+      return;
+    }
     setPunching(action);
     setNotice(null);
 
@@ -444,7 +451,14 @@ export function StudentDashboard({
     if (manualReason.trim().length < 5) {
       setNotice({
         type: "err",
-        text: "Please enter a brief reason (at least 5 characters) for your manual attendance request.",
+        text: "Please enter a brief reason (at least 5 characters) for your manual attendance entry.",
+      });
+      return;
+    }
+    if (!capturedEvidence) {
+      setNotice({
+        type: "err",
+        text: "Photo proof is required. Please capture or upload a watermarked photo.",
       });
       return;
     }
@@ -1109,12 +1123,7 @@ export function StudentDashboard({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {todayLog?.status === "APPROVED" ? (
-                      <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-emerald-50 text-xs font-medium text-emerald-700">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                        Approved &amp; locked
-                      </span>
-                    ) : allFourDone ? (
+                    {allFourDone ? (
                       <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-blue-50 text-xs font-medium text-blue-700">
                         <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
                         Shift complete
@@ -1167,7 +1176,7 @@ export function StudentDashboard({
                   ).map((step) => {
                     const status = punchStatuses[step.key];
                     const isDone = status.state === "COMPLETED";
-                    const isOpen = status.state === "OPEN" && todayLog?.status !== "APPROVED";
+                    const isOpen = status.state === "OPEN";
                     const isClosed = status.state === "WINDOW_CLOSED";
                     return (
                       <div
@@ -1247,7 +1256,7 @@ export function StudentDashboard({
                       Proof
                     </TableHead>
                     <TableHead className="py-3 pr-5 text-right text-[11px] font-semibold tracking-wider text-neutral-500 uppercase whitespace-nowrap">
-                      Status
+                      Mode
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1280,18 +1289,6 @@ export function StudentDashboard({
                                 {d.main}
                               </span>
                               <span className="text-xs text-neutral-400">{d.weekday}</span>
-                              {log.entryMode === "MANUAL" ? (
-                                <span
-                                  title={log.manualReason || "Manual correction request"}
-                                  className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80"
-                                >
-                                  MANUAL
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-                                  LIVE
-                                </span>
-                              )}
                             </div>
                             {log.manualReason && (
                               <p className="text-[11px] text-amber-700/90 mt-0.5 max-w-[240px] truncate">
@@ -1344,30 +1341,20 @@ export function StudentDashboard({
                             )}
                           </TableCell>
                           <TableCell className="py-3.5 pr-5 text-right whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${
-                                log.status === "APPROVED"
-                                  ? "bg-emerald-50 text-emerald-700"
-                                  : log.status === "REJECTED"
-                                  ? "bg-rose-50 text-rose-700"
-                                  : "bg-amber-50 text-amber-700"
-                              }`}
-                            >
+                            {log.entryMode === "MANUAL" ? (
                               <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  log.status === "APPROVED"
-                                    ? "bg-emerald-500"
-                                    : log.status === "REJECTED"
-                                    ? "bg-rose-500"
-                                    : "bg-amber-500"
-                                }`}
-                              />
-                              {log.status === "APPROVED"
-                                ? "Approved"
-                                : log.status === "REJECTED"
-                                ? "Rejected"
-                                : "Pending"}
-                            </span>
+                                title={log.manualReason || "Manual entry"}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700"
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                Manual Entry
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                                Live Punch
+                              </span>
+                            )}
                           </TableCell>
                         </TableRow>
                       );
@@ -1571,7 +1558,7 @@ export function StudentDashboard({
                       ) : allFourDone ? (
                         <div className="rounded-xl bg-blue-50 border border-blue-200 px-4 py-3 text-xs text-blue-800 flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
-                          <span>All 4 punches for today are recorded and pending coordinator approval.</span>
+                          <span>All 4 punches for today are recorded.</span>
                         </div>
                       ) : (
                         <div className="rounded-xl bg-amber-50/80 border border-amber-200/90 px-4 py-3 text-xs text-amber-900 space-y-2">
@@ -1912,7 +1899,7 @@ export function StudentDashboard({
                   Export Verifiable DTR
                 </DialogTitle>
                 <DialogDescription className="text-xs text-neutral-500">
-                  Embeds a tamper-evident SHA-256 QR verification code &amp; supervisor signature.
+                  Embeds a tamper-evident SHA-256 QR verification code with a signature line for your on-site supervisor.
                 </DialogDescription>
               </DialogHeader>
 

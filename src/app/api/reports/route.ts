@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { saveUploadedFile } from "@/lib/storage";
 
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt"]);
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -71,13 +71,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadDir = path.join(process.cwd(), "uploads", "reports");
-    await fs.mkdir(uploadDir, { recursive: true });
-
     const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-    const fullPath = path.join(uploadDir, storedName);
     const bytes = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(fullPath, bytes);
+    await saveUploadedFile(
+      `reports/${storedName}`,
+      bytes,
+      file.type || "application/octet-stream"
+    );
 
     const weekNumber =
       weekNumberRaw && String(weekNumberRaw).trim() !== ""

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { readUploadedFile } from "@/lib/storage";
 
 export async function GET(
   _request: Request,
@@ -30,14 +30,8 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const uploadsRoot = path.resolve(process.cwd(), "uploads");
-  const fullPath = path.resolve(uploadsRoot, log.evidencePath);
-  if (!fullPath.startsWith(uploadsRoot)) {
-    return NextResponse.json({ error: "Invalid file path." }, { status: 400 });
-  }
-
   try {
-    const buffer = await fs.readFile(fullPath);
+    const buffer = await readUploadedFile(log.evidencePath);
     const ext = path.extname(log.evidencePath).toLowerCase();
     const contentType = ext === ".png" ? "image/png" : "image/jpeg";
     return new NextResponse(new Uint8Array(buffer), {
@@ -48,6 +42,6 @@ export async function GET(
       },
     });
   } catch {
-    return NextResponse.json({ error: "Evidence file missing on disk." }, { status: 404 });
+    return NextResponse.json({ error: "Evidence file not found." }, { status: 404 });
   }
 }

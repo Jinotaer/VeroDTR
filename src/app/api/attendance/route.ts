@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
-import path from "path";
 import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
+import { saveUploadedFile } from "@/lib/storage";
 import { calculateDayMinutes, computeProgressSummary } from "@/lib/hours";
 import {
   computeExpectedDailyMinutes,
@@ -48,12 +47,15 @@ async function saveEvidenceImage(
   if (buffer.length === 0 || buffer.length > 3 * 1024 * 1024) return null;
 
   const hash = crypto.createHash("sha256").update(buffer).digest("hex");
-  const dir = path.join(process.cwd(), "uploads", "evidence");
-  await fs.mkdir(dir, { recursive: true });
   const fileName = `${date}-${studentId.slice(-6)}-${Date.now()}${ext}`;
-  await fs.writeFile(path.join(dir, fileName), buffer);
+  const relativePath = `evidence/${fileName}`;
+  await saveUploadedFile(
+    relativePath,
+    buffer,
+    ext === ".png" ? "image/png" : "image/jpeg"
+  );
 
-  return { filePath: `evidence/${fileName}`, hash };
+  return { filePath: relativePath, hash };
 }
 
 export async function GET(request: Request) {
@@ -112,7 +114,7 @@ export async function GET(request: Request) {
         },
       },
     },
-    orderBy: [{ status: "asc" }, { date: "desc" }],
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
   });
 
   return NextResponse.json({ logs });
@@ -147,13 +149,6 @@ export async function POST(request: Request) {
     const existing = await prisma.attendanceLog.findUnique({
       where: { studentId_date: { studentId, date } },
     });
-
-    if (existing?.status === "APPROVED") {
-      return NextResponse.json(
-        { error: "This day's attendance is already approved and locked by your supervisor." },
-        { status: 409 }
-      );
-    }
 
     const schedule: ShiftSchedule = {
       scheduleAmIn: user.studentProfile.scheduleAmIn || "08:00",
@@ -206,11 +201,22 @@ export async function POST(request: Request) {
 
     if (parsed.data.evidenceDataUrl) {
       const saved = await saveEvidenceImage(parsed.data.evidenceDataUrl, studentId, date);
-      if (saved) {
-        evidencePath = saved.filePath;
-        evidenceHash = saved.hash;
-        evidenceType = parsed.data.evidenceType || "UPLOAD";
+      if (!saved) {
+        return NextResponse.json(
+          { error: "Invalid photo proof image. Please retake or upload a valid PNG/JPEG photo (up to 3 MB)." },
+          { status: 400 }
+        );
       }
+      evidencePath = saved.filePath;
+      evidenceHash = saved.hash;
+      evidenceType = parsed.data.evidenceType || "UPLOAD";
+    }
+
+    if (!evidencePath) {
+      return NextResponse.json(
+        { error: "Photo proof is required to record attendance. Please capture or upload a watermarked photo." },
+        { status: 400 }
+      );
     }
 
     const expectedDailyMinutes = computeExpectedDailyMinutes(schedule);
@@ -241,7 +247,7 @@ export async function POST(request: Request) {
         evidenceHash,
         entryMode,
         manualReason,
-        status: "PENDING",
+        status: "RECORDED",
       },
       create: {
         studentId,
@@ -260,7 +266,7 @@ export async function POST(request: Request) {
         evidenceHash,
         entryMode,
         manualReason,
-        status: "PENDING",
+        status: "RECORDED",
       },
     });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useState } from "react";
+import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 
 export type ToastVariant = "success" | "error" | "info";
@@ -56,8 +56,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     [toast]
   );
 
+  const contextValue = useMemo(
+    () => ({ toast, success, error, info, showNotice }),
+    [toast, success, error, info, showNotice]
+  );
+
   return (
-    <ToastContext.Provider value={{ toast, success, error, info, showNotice }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
 
       {/* Global Bottom-Right Toast Stack */}

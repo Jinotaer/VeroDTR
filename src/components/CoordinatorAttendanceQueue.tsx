@@ -2,18 +2,19 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import {
-  Check,
-  X,
-  CheckCircle2,
-  AlertCircle,
   Camera,
   ShieldCheck,
-  PenTool,
-  Sparkles,
+  Search,
+  X,
+  Clock,
+  MapPin,
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  FileText,
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -21,8 +22,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SignaturePad } from "@/components/SignaturePad";
-import { useToast } from "@/components/ui/toast";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 interface AttendanceItem {
   id: string;
@@ -65,323 +72,401 @@ function fmtHours(mins: number) {
   return m === 0 ? `${h}h` : `${h}h ${m}m`;
 }
 
+function fmtDate(dateStr: string) {
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
 export function CoordinatorAttendanceQueue() {
   const [logs, setLogs] = useState<AttendanceItem[]>([]);
-  const [filterStatus, setFilterStatus] = useState<"PENDING" | "APPROVED" | "REJECTED" | "ALL">("PENDING");
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [filterMode, setFilterMode] = useState<"ALL" | "LIVE" | "MANUAL">("ALL");
+  const [search, setSearch] = useState("");
   const [viewingProofLog, setViewingProofLog] = useState<AttendanceItem | null>(null);
-  const [signature, setSignature] = useState<string | null>(null);
-  const [showSigPad, setShowSigPad] = useState(false);
-  const { showNotice: setNotice } = useToast();
 
   const loadData = useCallback(async () => {
-    const [attRes, sigRes] = await Promise.all([
-      fetch("/api/attendance"),
-      fetch("/api/coordinator/signature"),
-    ]);
-    if (attRes.ok) setLogs((await attRes.json()).logs || []);
-    if (sigRes.ok) setSignature((await sigRes.json()).signatureDataUrl ?? null);
+    try {
+      const attRes = await fetch("/api/attendance", { cache: "no-store" });
+      if (attRes.ok) {
+        setLogs((await attRes.json()).logs || []);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  async function updateLogStatus(id: string, status: "APPROVED" | "REJECTED") {
-    setBusyId(id);
-    setNotice(null);
-    try {
-      const res = await fetch(`/api/attendance/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status,
-          supervisorRemarks:
-            status === "APPROVED" ? "Verified by OJT Coordinator" : "Please clarify shift hours",
-        }),
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}));
-        setNotice({ type: "err", text: d.error || "Update failed." });
-      } else {
-        setNotice({ type: "ok", text: `Attendance log marked as ${status}.` });
-        await loadData();
-      }
-    } finally {
-      setBusyId(null);
-    }
-  }
+  const liveCount = logs.filter((l) => l.entryMode !== "MANUAL").length;
+  const manualCount = logs.filter((l) => l.entryMode === "MANUAL").length;
 
-  async function handleBulkApproveLive() {
-    const pendingLive = logs.filter((l) => l.status === "PENDING" && l.entryMode !== "MANUAL");
-    if (pendingLive.length === 0) return;
-    setBulkBusy(true);
-    setNotice(null);
-    try {
-      await Promise.all(
-        pendingLive.map((l) =>
-          fetch(`/api/attendance/${l.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              status: "APPROVED",
-              supervisorRemarks: "Bulk-verified LIVE PUNCH by OJT Coordinator",
-            }),
-          })
-        )
-      );
-      setNotice({
-        type: "ok",
-        text: `Approved ${pendingLive.length} verified LIVE PUNCH ${
-          pendingLive.length === 1 ? "log" : "logs"
-        }.`,
-      });
-      await loadData();
-    } finally {
-      setBulkBusy(false);
-    }
-  }
-
-  async function handleSaveSignature(dataUrl: string) {
-    setNotice(null);
-    const res = await fetch("/api/coordinator/signature", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ signatureDataUrl: dataUrl }),
-    });
-    if (res.ok) {
-      setSignature(dataUrl);
-      setNotice({ type: "ok", text: "Coordinator digital signature saved for exported DTR PDFs." });
-      setShowSigPad(false);
-    } else {
-      setNotice({ type: "err", text: "Could not save signature." });
-    }
-  }
-
-  const pendingLogs = logs.filter((l) => l.status === "PENDING");
-  const pendingLiveCount = pendingLogs.filter((l) => l.entryMode !== "MANUAL").length;
-  const filteredLogs =
-    filterStatus === "ALL" ? logs : logs.filter((l) => l.status === filterStatus);
+  const q = search.trim().toLowerCase();
+  const filteredLogs = logs.filter((l) => {
+    const isManual = l.entryMode === "MANUAL";
+    if (filterMode === "LIVE" && isManual) return false;
+    if (filterMode === "MANUAL" && !isManual) return false;
+    if (!q) return true;
+    return (
+      l.student.user.fullName.toLowerCase().includes(q) ||
+      l.student.studentNumber.toLowerCase().includes(q) ||
+      l.date.toLowerCase().includes(q) ||
+      (l.taskNote || "").toLowerCase().includes(q) ||
+      (l.manualReason || "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-xl font-semibold tracking-tight text-neutral-950">
-              Attendance Approvals
-            </h2>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80">
-              {pendingLogs.length} pending
-            </span>
-          </div>
-          <p className="text-xs text-neutral-500 mt-1">
-            Inspect watermarked live photo proofs and approve your department&apos;s intern attendance logs.
-          </p>
+      {/* Header */}
+      <div>
+        <h2 className="text-xl font-semibold tracking-tight text-neutral-950">
+          Attendance Monitor
+        </h2>
+        <p className="text-xs text-neutral-500 mt-1">
+          Monitor student AM/PM shift logs, live vs. manual entries, and watermarked photo proofs. Printed DTRs are signed by each student&apos;s on-site supervisor.
+        </p>
+      </div>
+
+      {/* Left Search Bar + Right Borderless Filter Pills */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search
+            className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            strokeWidth={1.75}
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search student, ID, or date..."
+            className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch("")}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-800"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {pendingLiveCount > 0 && (
-            <Button
-              size="sm"
-              disabled={bulkBusy}
-              onClick={handleBulkApproveLive}
-              className="h-9 rounded-lg px-3.5"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              {bulkBusy ? "Approving..." : `Approve All Live (${pendingLiveCount})`}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setShowSigPad((v) => !v)}
-            className="h-9 rounded-lg px-3.5 border-slate-200 bg-white text-slate-700"
-          >
-            <PenTool className="w-3.5 h-3.5 text-blue-600" />
-            {signature ? "Update DTR Signature" : "Set DTR Signature"}
-          </Button>
+        <div
+          role="tablist"
+          className="inline-flex flex-wrap items-center gap-1.5 self-start sm:self-auto"
+        >
+          {(
+            [
+              { id: "ALL", label: "All", count: logs.length },
+              { id: "LIVE", label: "Live Punch", count: liveCount },
+              { id: "MANUAL", label: "Manual Entry", count: manualCount },
+            ] as const
+          ).map((tab) => {
+            const active = filterMode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                role="tab"
+                aria-selected={active}
+                type="button"
+                onClick={() => setFilterMode(tab.id)}
+                className={`inline-flex items-center gap-1.5 h-8 px-3.5 rounded-xl text-xs font-semibold transition-colors ${
+                  active
+                    ? "bg-blue-600 text-white shadow-sm"
+                    : "bg-[#EFF4FC] text-slate-700 hover:bg-blue-100 hover:text-blue-700"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`text-[11px] tabular-nums ${
+                    active ? "text-blue-100" : "text-slate-500"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {showSigPad && (
-        <Card className="border-blue-200/80">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">Coordinator Digital Signature</CardTitle>
-            <CardDescription className="text-xs">
-              Optional — embedded automatically on exported CSC Form 48 &amp; School Summary DTR PDFs for your department.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <SignaturePad existingSignature={signature} onSave={handleSaveSignature} />
-          </CardContent>
-        </Card>
-      )}
-
+      {/* Full-Width Attendance Monitor Table */}
       <Card className="overflow-hidden border-neutral-200/80">
-        <CardHeader className="border-b flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
-          <div>
-            <CardTitle className="text-base">Department Attendance Queue</CardTitle>
-            <CardDescription className="text-xs">
-              Green LIVE PUNCH logs were captured with locked server time; amber MANUAL ENTRY logs require closer review.
-            </CardDescription>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {(["PENDING", "APPROVED", "REJECTED", "ALL"] as const).map((st) => (
-              <Button
-                key={st}
-                size="sm"
-                variant={filterStatus === st ? "default" : "secondary"}
-                onClick={() => setFilterStatus(st)}
-              >
-                {st}
-              </Button>
-            ))}
-          </div>
-        </CardHeader>
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-neutral-50/80 hover:bg-neutral-50/80 border-b border-neutral-200/80">
+              <TableHead className="py-3 pl-5 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">
+                Student
+              </TableHead>
+              <TableHead className="py-3 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase whitespace-nowrap">
+                Date
+              </TableHead>
+              <TableHead className="py-3 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">
+                Shift Times
+              </TableHead>
+              <TableHead className="py-3 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase whitespace-nowrap">
+                Rendered
+              </TableHead>
+              <TableHead className="py-3 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase whitespace-nowrap">
+                Entry Mode
+              </TableHead>
+              <TableHead className="py-3 pr-5 text-right text-[11px] font-semibold tracking-wider text-neutral-500 uppercase whitespace-nowrap">
+                Details
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y divide-neutral-100">
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={6} className="py-12 text-center text-xs text-neutral-400">
+                  Loading attendance logs...
+                </TableCell>
+              </TableRow>
+            ) : filteredLogs.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={6} className="py-14 text-center text-xs text-neutral-500">
+                  {q
+                    ? `No attendance logs match "${search.trim()}".`
+                    : filterMode === "ALL"
+                    ? "No student attendance logs recorded yet."
+                    : `No ${filterMode === "LIVE" ? "Live Punch" : "Manual Entry"} logs found.`}
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredLogs.map((log) => {
+                const isManual = log.entryMode === "MANUAL";
+                return (
+                  <TableRow key={log.id} className="hover:bg-neutral-50/70 transition-colors">
+                    <TableCell className="py-3.5 pl-5 whitespace-nowrap">
+                      <div className="font-medium text-sm text-neutral-900">
+                        {log.student.user.fullName}
+                      </div>
+                      <div className="text-[11px] text-neutral-400 font-mono">
+                        {log.student.studentNumber}
+                      </div>
+                    </TableCell>
 
-        <div className="divide-y">
-          {filteredLogs.length === 0 ? (
-            <p className="p-10 text-sm text-muted-foreground text-center">
-              No attendance logs matching &ldquo;{filterStatus}&rdquo;.
-            </p>
-          ) : (
-            filteredLogs.map((log) => (
-              <div
-                key={log.id}
-                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-muted/30"
-              >
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="text-sm font-bold text-foreground">
-                      {log.student.user.fullName}
-                    </span>
-                    <span className="text-xs font-mono text-muted-foreground">{log.date}</span>
-                    <Badge
-                      variant={
-                        log.status === "APPROVED"
-                          ? "success"
-                          : log.status === "REJECTED"
-                          ? "destructive"
-                          : "warning"
-                      }
-                    >
-                      {log.status}
-                    </Badge>
-                    {log.entryMode === "MANUAL" ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200/90">
-                        <AlertCircle className="w-3 h-3 text-amber-600" />
-                        MANUAL ENTRY
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        LIVE PUNCH
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    AM: {fmtTime(log.amIn)} – {fmtTime(log.amOut)} &nbsp;|&nbsp; PM:{" "}
-                    {fmtTime(log.pmIn)} – {fmtTime(log.pmOut)} &nbsp;|&nbsp;{" "}
-                    <strong className="text-foreground">{fmtHours(log.renderedMinutes)}</strong>
-                  </div>
-                  {log.entryMode === "MANUAL" && log.manualReason && (
-                    <div className="mt-1.5 inline-flex items-start gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/80 text-xs text-amber-900">
-                      <span className="font-semibold shrink-0">Manual reason:</span>
-                      <span>{log.manualReason}</span>
-                    </div>
-                  )}
-                  {log.taskNote && (
-                    <p className="text-xs text-muted-foreground mt-1">&ldquo;{log.taskNote}&rdquo;</p>
-                  )}
-                </div>
+                    <TableCell className="py-3.5 text-xs font-medium text-neutral-700 whitespace-nowrap">
+                      {fmtDate(log.date)}
+                    </TableCell>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  {log.evidencePath && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setViewingProofLog(log)}
-                      className="border-neutral-200 text-neutral-700 hover:bg-neutral-50"
-                    >
-                      <Camera className="w-3.5 h-3.5 text-emerald-600" />
-                      Proof
-                    </Button>
-                  )}
-                  {log.status === "PENDING" && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="success"
-                        disabled={busyId === log.id}
-                        onClick={() => updateLogStatus(log.id, "APPROVED")}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        Approve
-                      </Button>
+                    <TableCell className="py-3.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-700 tabular-nums">
+                        <span>
+                          <span className="text-neutral-400">AM:</span> {fmtTime(log.amIn)} –{" "}
+                          {fmtTime(log.amOut)}
+                        </span>
+                        <span>
+                          <span className="text-neutral-400">PM:</span> {fmtTime(log.pmIn)} –{" "}
+                          {fmtTime(log.pmOut)}
+                        </span>
+                      </div>
+                      {log.taskNote && (
+                        <p className="text-[11px] text-neutral-500 mt-1 max-w-md truncate">
+                          {log.taskNote}
+                        </p>
+                      )}
+                      {isManual && log.manualReason && (
+                        <p className="text-[11px] text-amber-700 mt-0.5 max-w-md truncate">
+                          Reason: {log.manualReason}
+                        </p>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="py-3.5 whitespace-nowrap">
+                      <div className="text-sm font-semibold text-neutral-900 tabular-nums">
+                        {fmtHours(log.renderedMinutes)}
+                      </div>
+                      {log.undertimeMinutes > 0 && (
+                        <div className="text-[11px] text-amber-600 tabular-nums">
+                          {log.undertimeMinutes}m undertime
+                        </div>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="py-3.5 whitespace-nowrap">
+                      {isManual ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">
+                          <AlertCircle className="w-3 h-3" />
+                          Manual Entry
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
+                          <CheckCircle2 className="w-3 h-3" />
+                          Live Punch
+                        </span>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="py-3.5 pr-5 text-right whitespace-nowrap">
                       <Button
                         size="sm"
                         variant="outline"
-                        className="text-rose-700 border-rose-200 hover:bg-rose-50 hover:text-rose-800"
-                        disabled={busyId === log.id}
-                        onClick={() => updateLogStatus(log.id, "REJECTED")}
+                        onClick={() => setViewingProofLog(log)}
+                        className="h-8 rounded-lg border-neutral-200 text-xs text-neutral-700 hover:text-blue-700 hover:border-blue-300"
                       >
-                        <X className="w-3.5 h-3.5" />
-                        Reject
+                        <Eye className="w-3.5 h-3.5" />
+                        View Details
                       </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
       </Card>
 
-      {/* Watermarked Photo Proof Lightbox */}
-      <Dialog open={Boolean(viewingProofLog)} onOpenChange={(o) => !o && setViewingProofLog(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader className="pr-8">
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              Watermarked Attendance Proof
+      {/* Attendance Proof & Details Modal */}
+      <Dialog
+        open={Boolean(viewingProofLog)}
+        onOpenChange={(open) => {
+          if (!open) setViewingProofLog(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[560px] max-h-[88vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+              <ShieldCheck className="w-4 h-4 text-blue-600" />
+              Attendance Details &amp; Proof
             </DialogTitle>
             <DialogDescription className="text-xs">
-              {viewingProofLog?.student.user.fullName} &middot; {viewingProofLog?.date} &middot;{" "}
-              {viewingProofLog?.evidenceType === "CAMERA"
-                ? "Verified Live Camera Capture"
-                : "Uploaded Image File"}
+              {viewingProofLog
+                ? `${viewingProofLog.student.user.fullName} (${viewingProofLog.student.studentNumber}) · ${fmtDate(viewingProofLog.date)}`
+                : ""}
             </DialogDescription>
           </DialogHeader>
+
           {viewingProofLog && (
-            <div className="space-y-3">
-              <div className="rounded-xl overflow-hidden border border-neutral-200 bg-neutral-950">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`/api/attendance/${viewingProofLog.id}/evidence`}
-                  alt="Watermarked attendance proof"
-                  className="w-full max-h-[60vh] object-contain"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
-                <span className="inline-flex items-center gap-1.5 font-medium text-neutral-700">
-                  <span
-                    className={`w-2 h-2 rounded-full ${
-                      viewingProofLog.evidenceType === "CAMERA" ? "bg-emerald-500" : "bg-amber-500"
-                    }`}
+            <div className="space-y-4">
+              {/* Photo Proof */}
+              {viewingProofLog.evidencePath ? (
+                <div className="rounded-xl overflow-hidden border border-neutral-200 bg-neutral-950">
+                  <img
+                    src={`/api/attendance/${viewingProofLog.id}/evidence`}
+                    alt={`Attendance proof for ${viewingProofLog.student.user.fullName}`}
+                    className="w-full max-h-[45vh] object-contain"
                   />
-                  {viewingProofLog.evidenceType === "CAMERA" ? "LIVE CAMERA" : "UPLOADED FILE"}
-                </span>
-                {viewingProofLog.latitude && viewingProofLog.longitude && (
-                  <span className="font-mono">
-                    GPS: {viewingProofLog.latitude.toFixed(4)}, {viewingProofLog.longitude.toFixed(4)}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-neutral-200 bg-neutral-50/70 py-8 px-4 text-center flex flex-col items-center gap-1.5">
+                  <Camera className="w-6 h-6 text-neutral-300" />
+                  <p className="text-xs font-medium text-neutral-600">No photo proof attached</p>
+                  <p className="text-[11px] text-neutral-400">
+                    This shift was logged before photo proof was required.
+                  </p>
+                </div>
+              )}
+
+              {/* 4-Slot Shift Breakdown */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(
+                  [
+                    { label: "AM Time In", val: viewingProofLog.amIn },
+                    { label: "AM Time Out", val: viewingProofLog.amOut },
+                    { label: "PM Time In", val: viewingProofLog.pmIn },
+                    { label: "PM Time Out", val: viewingProofLog.pmOut },
+                  ] as const
+                ).map((slot) => (
+                  <div
+                    key={slot.label}
+                    className="rounded-xl border border-neutral-200/80 bg-neutral-50/60 px-3 py-2"
+                  >
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-neutral-400">
+                      {slot.label}
+                    </div>
+                    <div className="mt-0.5 text-xs font-semibold text-neutral-900 tabular-nums">
+                      {fmtTime(slot.val)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Shift Metadata */}
+              <div className="rounded-xl bg-neutral-50 border border-neutral-200/80 p-3.5 space-y-2 text-xs text-neutral-600">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-neutral-500">
+                    <Clock className="w-3.5 h-3.5" />
+                    Rendered Hours
                   </span>
+                  <span className="font-semibold text-neutral-900 tabular-nums">
+                    {fmtHours(viewingProofLog.renderedMinutes)}
+                    {viewingProofLog.undertimeMinutes > 0 && (
+                      <span className="ml-1.5 font-medium text-amber-600">
+                        ({viewingProofLog.undertimeMinutes}m undertime)
+                      </span>
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-neutral-500">Entry Mode</span>
+                  {viewingProofLog.entryMode === "MANUAL" ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700">
+                      <AlertCircle className="w-3 h-3" />
+                      Manual Entry
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Live Punch
+                    </span>
+                  )}
+                </div>
+
+                {viewingProofLog.latitude != null && viewingProofLog.longitude != null && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-neutral-500">
+                      <MapPin className="w-3.5 h-3.5" />
+                      GPS Coordinates
+                    </span>
+                    <span className="font-mono text-[11px] text-neutral-800">
+                      {viewingProofLog.latitude.toFixed(5)}, {viewingProofLog.longitude.toFixed(5)}
+                    </span>
+                  </div>
+                )}
+
+                {viewingProofLog.evidenceHash && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-neutral-500 shrink-0">SHA-256 Proof Hash</span>
+                    <code className="font-mono text-[10px] text-neutral-700 truncate max-w-[280px]">
+                      {viewingProofLog.evidenceHash}
+                    </code>
+                  </div>
                 )}
               </div>
-              {viewingProofLog.evidenceHash && (
-                <div className="text-[10px] font-mono text-neutral-400 bg-neutral-50 border border-neutral-200/80 rounded-lg px-2.5 py-1.5 break-all">
-                  SHA-256: {viewingProofLog.evidenceHash}
+
+              {/* Manual Reason (if manual) */}
+              {viewingProofLog.entryMode === "MANUAL" && viewingProofLog.manualReason && (
+                <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3.5 space-y-1">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    Manual Entry Reason
+                  </div>
+                  <p className="text-xs text-amber-950 leading-relaxed whitespace-pre-wrap">
+                    {viewingProofLog.manualReason}
+                  </p>
+                </div>
+              )}
+
+              {/* Daily Accomplishment Note */}
+              {viewingProofLog.taskNote && (
+                <div className="rounded-xl bg-white border border-neutral-200/80 p-3.5 space-y-1">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5" />
+                    Daily Accomplishment Note
+                  </div>
+                  <p className="text-xs text-neutral-800 leading-relaxed whitespace-pre-wrap">
+                    {viewingProofLog.taskNote}
+                  </p>
                 </div>
               )}
             </div>

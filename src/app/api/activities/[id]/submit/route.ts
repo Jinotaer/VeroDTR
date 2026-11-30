@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { isPastDue } from "@/lib/activities";
+import { saveUploadedFile } from "@/lib/storage";
 
 const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt", ".png", ".jpg", ".jpeg", ".webp"]);
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB per file
@@ -90,9 +90,6 @@ export async function POST(
       }
     }
 
-    const uploadDir = path.join(process.cwd(), "uploads", "reports");
-    await fs.mkdir(uploadDir, { recursive: true });
-
     const savedAttachments: {
       fileName: string;
       filePath: string;
@@ -103,10 +100,15 @@ export async function POST(
     for (const f of files) {
       const ext = path.extname(f.name).toLowerCase();
       const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
-      await fs.writeFile(path.join(uploadDir, storedName), Buffer.from(await f.arrayBuffer()));
+      const relativePath = `reports/${storedName}`;
+      await saveUploadedFile(
+        relativePath,
+        Buffer.from(await f.arrayBuffer()),
+        f.type || "application/octet-stream"
+      );
       savedAttachments.push({
         fileName: f.name,
-        filePath: `reports/${storedName}`,
+        filePath: relativePath,
         fileSize: f.size,
         mimeType: f.type || "application/octet-stream",
       });

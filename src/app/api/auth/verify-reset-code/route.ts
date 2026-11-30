@@ -3,6 +3,8 @@ import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 
+const MAX_CODE_ATTEMPTS = 3;
+
 const verifySchema = z.object({
   email: z.string().email(),
   code: z.string().regex(/^\d{6}$/, "Code must be 6 digits."),
@@ -49,25 +51,39 @@ export async function POST(request: Request) {
       );
     }
 
-    if (record.attempts >= 5) {
+    if (record.attempts >= MAX_CODE_ATTEMPTS) {
       await prisma.passwordResetCode.update({
         where: { id: record.id },
         data: { usedAt: new Date() },
       });
       return NextResponse.json(
-        { error: "Too many incorrect attempts. Please request a new code." },
+        { error: "Maximum of 3 code attempts reached. Please request a new code." },
         { status: 429 }
       );
     }
 
     const expectedHash = hashCode(email, code);
     if (record.codeHash !== expectedHash) {
+      const nextAttempts = record.attempts + 1;
+      const exhausted = nextAttempts >= MAX_CODE_ATTEMPTS;
       await prisma.passwordResetCode.update({
         where: { id: record.id },
-        data: { attempts: { increment: 1 } },
+        data: {
+          attempts: nextAttempts,
+          ...(exhausted ? { usedAt: new Date() } : {}),
+        },
       });
+      if (exhausted) {
+        return NextResponse.json(
+          { error: "Maximum of 3 code attempts reached. This code is now invalid — please request a new code." },
+          { status: 429 }
+        );
+      }
+      const remaining = MAX_CODE_ATTEMPTS - nextAttempts;
       return NextResponse.json(
-        { error: "Incorrect verification code. Please check your Gmail and try again." },
+        {
+          error: `Incorrect verification code. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`,
+        },
         { status: 400 }
       );
     }

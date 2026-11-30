@@ -63,7 +63,7 @@ const ROLE_CONFIG: Record<string, RoleConfig> = {
       { href: "/coordinator", label: "Overview", icon: Home },
       { href: "/coordinator/cohorts", label: "OJT Cohorts", icon: Users },
       { href: "/coordinator/students", label: "Students", icon: Users },
-      { href: "/coordinator/attendance", label: "Attendance Approvals", icon: CheckSquare },
+      { href: "/coordinator/attendance", label: "Attendance Monitor", icon: CalendarCheck },
       { href: "/coordinator/reports", label: "Narrative Reports", icon: FileText },
       { href: "/coordinator/compliance", label: "Compliance Docs", icon: FolderCheck },
       { href: "/coordinator/audit", label: "DTR QR Audit", icon: Shield },
@@ -93,15 +93,19 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
   }
 
   const config = ROLE_CONFIG[user.role] || ROLE_CONFIG.STUDENT;
+  const profileHref = user.role === "COORDINATOR" ? "/coordinator/profile" : "/student/profile";
+  const isProfileActive = pathname === profileHref;
 
   const activeLink = useMemo(
     () =>
-      config.links.find(
-        (l) =>
-          pathname === l.href ||
-          (l.href !== config.links[0]?.href && pathname.startsWith(`${l.href}/`))
-      ) || config.links[0],
-    [config, pathname]
+      isProfileActive
+        ? { href: profileHref, label: "Profile & Settings", icon: Users }
+        : config.links.find(
+            (l) =>
+              pathname === l.href ||
+              (l.href !== config.links[0]?.href && pathname.startsWith(`${l.href}/`))
+          ) || config.links[0],
+    [config, pathname, isProfileActive, profileHref]
   );
 
   const query = searchQuery.trim().toLowerCase();
@@ -196,10 +200,20 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
           })}
         </nav>
 
-        {/* Minimal User Footer */}
+        {/* Clickable User Profile Footer */}
         <div className="p-3 border-t border-neutral-200/70">
-          <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg">
-            <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <Link
+              href={profileHref}
+              onClick={onNavigate}
+              title="Profile & Settings"
+              className={cn(
+                "flex items-center gap-2.5 px-2 py-1.5 rounded-lg min-w-0 flex-1 transition-colors",
+                isProfileActive
+                  ? "bg-blue-50 text-blue-700"
+                  : "hover:bg-blue-50/60"
+              )}
+            >
               <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
                 {initials}
               </div>
@@ -209,7 +223,7 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
                 </div>
                 <div className="text-[11px] text-neutral-500 truncate">{user.email}</div>
               </div>
-            </div>
+            </Link>
             <button
               type="button"
               onClick={handleLogout}
@@ -305,11 +319,18 @@ export function AppShell({ user, subtitle, children }: AppShellProps) {
           </div>
 
           <div className="relative group">
-            <div className="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center cursor-default">
+            <Link
+              href={profileHref}
+              aria-label="Profile & Settings"
+              className={cn(
+                "w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center transition",
+                isProfileActive ? "ring-2 ring-blue-600 ring-offset-2" : "hover:opacity-90"
+              )}
+            >
               {initials}
-            </div>
+            </Link>
             <span className="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute left-full top-1/2 -translate-y-1/2 ml-2.5 z-50 px-3 py-1.5 rounded-xl bg-white border border-neutral-200/80 shadow-md text-xs font-medium text-neutral-800 whitespace-nowrap">
-              {user.fullName}
+              {user.fullName} · Profile
             </span>
           </div>
         </div>

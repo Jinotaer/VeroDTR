@@ -127,9 +127,9 @@ export default async function VerifyDtrPage({
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Supervisor Approved</div>
+              <div className="text-xs text-slate-500">Days Recorded</div>
               <div className="text-base font-bold text-slate-900 mt-0.5">
-                {snapshot.approvedDays} / {snapshot.daysPresent} days
+                {snapshot.daysPresent} {snapshot.daysPresent === 1 ? "day" : "days"}
               </div>
             </div>
           </div>

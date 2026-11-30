@@ -30,14 +30,14 @@
 - **Live Analytics Dashboard:** Interactive daily hours bar chart, OJT completion donut chart, rendered vs. remaining hours, and pace-based projected finish date.
 - **Custom AM/PM Shift Schedule & Punch-Window Guardrails:** Configure host-company morning (`AM In`/`AM Out`) and afternoon (`PM In`/`PM Out`) shift hours with quick presets; live 1-tap punches only open during valid shift windows to prevent accidental off-hours entries, while missed or offline shifts route through flagged **Manual Correction** requests.
 - **Watermarked Attendance Proof:** 4-punch daily logging with live camera capture (plus image upload fallback) that burns the student ID, timestamp, GPS coordinates, and a `LIVE CAMERA` / `UPLOADED FILE` trust badge onto the proof image alongside a SHA-256 integrity hash.
-- **Official Verifiable DTR Exports:** Generates print-ready **CSC Form 48** and **School Summary** reports in **PDF** (with embedded coordinator digital signature and QR code) and **Excel (`.xlsx`)** with live `SUM` formulas.
+- **Official Verifiable DTR Exports:** Generates print-ready **CSC Form 48** and **School Summary** reports in **PDF** (with embedded QR code and a clean signature line for the host-company on-site supervisor) and **Excel (`.xlsx`)** with live `SUM` formulas.
 - **Multi-File Narrative Reports & In-System Viewer:** Attach up to 10 files (`.pdf`, `.doc`, `.docx`, `.txt`, `.png`, `.jpg`, `.jpeg`, `.webp`) per submission bin, preview files directly in a full-screen dark lightbox with zoom and multi-file navigation, and keep unsubmitted draft files persisted across reloads via IndexedDB.
 - **Pre-OJT Compliance Documents & Cohort Invites:** Upload MOA, Endorsement Letter, Resume, Medical Certificate, and Consent forms, and join OJT cohorts via `/join/[code]` links or dashboard invitation banners.
 
 ### Coordinator Portal (`/coordinator`)
 - **Overview & Cohort Analytics:** Track enrolled interns, average completion rate, pending narrative reports, and verifiable DTR export counts.
 - **OJT Cohorts & Student Invitations (`/coordinator/cohorts`):** Create course/term cohorts with target OJT hours, invite students by live search or email, and share one-click `/join/[code]` enrollment links.
-- **Attendance Approvals & Digital Signature (`/coordinator/attendance`):** Review `LIVE PUNCH` vs. flagged `MANUAL ENTRY` logs, inspect full-resolution watermarked proofs, bulk-approve verified live shifts, and draw/save a transparent PNG coordinator signature for official DTR exports.
+- **Attendance Monitor (`/coordinator/attendance`):** Monitor student AM/PM shift logs, filter `Live Punch` vs. `Manual Entry` records, search by student or date, and inspect full-resolution watermarked photo proofs (timestamp, GPS, SHA-256 hash).
 - **Submission Bins & Inline Multi-File Reviewer (`/coordinator/reports`):** Post deadline-tracked submission bins scoped to cohorts, switch between all files attached by a student inside a full-height inline reader (PDF, DOCX, TXT, and images), and assign grades, status, and feedback.
 - **DTR QR Audit Trail (`/coordinator/audit` & `/verify/[code]`):** Every exported DTR generates a cryptographic SHA-256 snapshot verifiable by scanning its embedded QR code—detecting any post-export tampering against live database records.
 
