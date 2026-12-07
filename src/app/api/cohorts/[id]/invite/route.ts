@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { parseEmailList } from "@/lib/cohorts";
+import { sendCohortInviteEmail } from "@/lib/mailer";
 
 const inviteSchema = z.object({
   emailsText: z.string().min(3).max(4000),
@@ -43,6 +44,9 @@ export async function POST(
 
   const createdInvites = [];
   let notifiedExisting = 0;
+  let emailedCount = 0;
+  const appOrigin = (process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin).replace(/\/+$/, "");
+  const joinUrl = `${appOrigin}/join/${cohort.inviteCode}`;
 
   for (const email of valid) {
     const inv = await prisma.cohortInvitation.upsert({
@@ -78,12 +82,29 @@ export async function POST(
         },
       });
     }
+
+    try {
+      const mailRes = await sendCohortInviteEmail({
+        toEmail: email,
+        cohortName: cohort.name,
+        academicTerm: cohort.academicTerm,
+        requiredHours: cohort.requiredHours,
+        inviteCode: cohort.inviteCode,
+        joinUrl,
+        coordinatorName: user.fullName,
+        departmentName: user.departmentName || "OJT Department",
+      });
+      if (mailRes.sent) emailedCount++;
+    } catch (mailErr) {
+      console.error(`Cohort invite email failed for ${email}:`, mailErr);
+    }
   }
 
   return NextResponse.json(
     {
       invitedCount: createdInvites.length,
       notifiedExisting,
+      emailedCount,
       invalidEmails: invalid,
       invitations: createdInvites,
     },

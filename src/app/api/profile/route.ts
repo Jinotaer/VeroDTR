@@ -159,7 +159,11 @@ export async function PATCH(request: Request) {
       const trimmedSupEmail = data.supervisorEmail?.trim() || null;
 
       if (trimmedCompany) {
-        if (companyId) {
+        const sharedCount = companyId
+          ? await prisma.studentProfile.count({ where: { companyId } })
+          : 0;
+
+        if (companyId && sharedCount <= 1) {
           await prisma.hostCompany.update({
             where: { id: companyId },
             data: {

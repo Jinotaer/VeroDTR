@@ -222,11 +222,15 @@ export function CoordinatorCohorts() {
       if (!res.ok) {
         setNotice({ type: "err", text: data.error || "Could not send invitations." });
       } else {
+        const emailNote =
+          typeof data.emailedCount === "number" && data.emailedCount > 0
+            ? ` (${data.emailedCount} email${data.emailedCount === 1 ? "" : "s"} sent)`
+            : "";
         setNotice({
           type: "ok",
           text: `Invited ${data.invitedCount} ${
             data.invitedCount === 1 ? "student" : "students"
-          } to ${inviteCohort.name}.`,
+          } to ${inviteCohort.name}${emailNote}.`,
         });
         setSelectedRecipients([]);
         setStudentQuery("");

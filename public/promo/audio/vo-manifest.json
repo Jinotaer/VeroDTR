@@ -1,0 +1,62 @@
+[
+  {
+    "id": "vo-01",
+    "start": 0.7,
+    "src": "./audio/vo-01.mp3",
+    "text": "Every semester, thousands of On-the-Job Training hours are still tracked on paper sheets, scattered folders, and endless spreadsheets. There is a better way. Meet VeroDTR."
+  },
+  {
+    "id": "vo-02",
+    "start": 11.2,
+    "src": "./audio/vo-02.mp3",
+    "text": "VeroDTR is the verified OJT monitoring platform built for modern campuses \u2014 bringing attendance, shift guardrails, narrative reports, and official DTR exports into one clean workspace."
+  },
+  {
+    "id": "vo-03",
+    "start": 23.0,
+    "src": "./audio/vo-03.mp3",
+    "text": "It starts with the Coordinator Portal. Organize every college department into structured OJT cohorts, set required practicum hours, and monitor every batch from a single dashboard."
+  },
+  {
+    "id": "vo-04",
+    "start": 34.8,
+    "src": "./audio/vo-04.mp3",
+    "text": "Onboarding an entire class takes seconds. Copy a shareable invite link, share a unique join code, or search and invite students directly by name, student ID, or email."
+  },
+  {
+    "id": "vo-05",
+    "start": 46.8,
+    "src": "./audio/vo-05.mp3",
+    "text": "Stay ahead of attendance in real time. The Attendance Monitor distinguishes live photo-verified punches from manual entries, giving coordinators complete transparency across every host company."
+  },
+  {
+    "id": "vo-06",
+    "start": 59.0,
+    "src": "./audio/vo-06.mp3",
+    "text": "Need weekly accomplishments or midterm reflections? Post structured submission bins with clear due dates \u2014 and VeroDTR automatically notifies every enrolled student."
+  },
+  {
+    "id": "vo-07",
+    "start": 70.0,
+    "src": "./audio/vo-07.mp3",
+    "text": "Now switch to the Student Portal. Interns see their rendered hours, remaining balance, projected completion date, and daily pace at a glance \u2014 keeping every milestone crystal clear."
+  },
+  {
+    "id": "vo-08",
+    "start": 83.0,
+    "src": "./audio/vo-08.mp3",
+    "text": "Built-in morning and afternoon shift guardrails prevent off-shift punches, while required watermarked photo proof locks in every record. When it is time to submit, export an official CSC Form 48 Daily Time Record in one click."
+  },
+  {
+    "id": "vo-09",
+    "start": 97.2,
+    "src": "./audio/vo-09.mp3",
+    "text": "Submitting narrative reports is effortless. Attach multiple PDFs, documents, and site photos with auto-saved drafts and a full-screen lightbox viewer for instant review."
+  },
+  {
+    "id": "vo-10",
+    "start": 108.8,
+    "src": "./audio/vo-10.mp3",
+    "text": "Installable on any phone with a clean edge-to-edge mobile experience, VeroDTR works everywhere your interns do. Verified OJT. Zero paperwork. Get started today at verodtr.vercel.app."
+  }
+]

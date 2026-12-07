@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Download,
@@ -10,6 +11,7 @@ import {
   ArrowRight,
   Users,
   FileText,
+  FileSpreadsheet,
   QrCode,
   Eye,
   Search,
@@ -145,6 +147,52 @@ export function CoordinatorDashboard({
     message?: string;
   } | null>(null);
   const [savingReview, setSavingReview] = useState(false);
+
+  // Full-screen lightbox state for Compliance Documents
+  const [activeDoc, setActiveDoc] = useState<ComplianceDocItem | null>(null);
+  const [docPreviewLoading, setDocPreviewLoading] = useState(false);
+  const [docPreviewData, setDocPreviewData] = useState<{
+    kind: "pdf" | "image" | "text" | "unsupported";
+    url?: string;
+    text?: string;
+    fileName?: string;
+    message?: string;
+  } | null>(null);
+
+  async function openDocLightbox(doc: ComplianceDocItem) {
+    setActiveDoc(doc);
+    setDocPreviewData(null);
+    setDocPreviewLoading(true);
+    try {
+      const res = await fetch(`/api/documents/${doc.id}/preview`);
+      if (res.ok) {
+        setDocPreviewData(await res.json());
+      } else {
+        setDocPreviewData({
+          kind: "unsupported",
+          fileName: doc.fileName,
+          message: "Unable to load preview. Please download the file.",
+        });
+      }
+    } catch {
+      setDocPreviewData({
+        kind: "unsupported",
+        fileName: doc.fileName,
+        message: "Unable to load preview. Please download the file.",
+      });
+    } finally {
+      setDocPreviewLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!activeDoc) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setActiveDoc(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeDoc]);
 
   async function openReviewModal(report: ReportItem) {
     setActiveReport(report);
@@ -478,27 +526,41 @@ export function CoordinatorDashboard({
               </p>
             </div>
 
-            <div className="relative w-full sm:w-80">
-              <Search
-                className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                strokeWidth={1.75}
-              />
-              <input
-                type="text"
-                value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
-                placeholder="Search student, ID, or company..."
-                className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
-              />
-              {studentSearch && (
-                <button
-                  type="button"
-                  onClick={() => setStudentSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-800"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="relative w-full sm:w-80">
+                <Search
+                  className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="text"
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  placeholder="Search student, ID, or company..."
+                  className="w-full h-10 pl-9 pr-8 rounded-xl border border-neutral-200 bg-white shadow-sm text-[13px] text-neutral-900 placeholder:text-neutral-500 hover:border-blue-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 transition"
+                />
+                {studentSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setStudentSearch("")}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-neutral-400 hover:text-neutral-800"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                asChild
+                className="h-10 rounded-xl border-neutral-200 bg-white shadow-sm text-neutral-800 hover:bg-neutral-50 px-3.5 self-start sm:self-auto"
+              >
+                <a href="/api/coordinator/students/export">
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-600 mr-1.5" />
+                  Export Masterlist (.xlsx)
+                </a>
+              </Button>
             </div>
 
             <Card className="overflow-hidden border-neutral-200/80">
@@ -1007,8 +1069,19 @@ export function CoordinatorDashboard({
                           <Button
                             variant="outline"
                             size="sm"
+                            onClick={() => openDocLightbox(d)}
+                            className="h-8 rounded-lg border-neutral-200 text-neutral-700 hover:bg-neutral-50"
+                            title="Preview document"
+                          >
+                            <Eye className="w-3.5 h-3.5 mr-1" />
+                            Preview
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
                             asChild
                             className="h-8 rounded-lg border-neutral-200 text-neutral-700"
+                            title="Download document"
                           >
                             <a href={`/api/documents/${d.id}/download`}>
                               <Download className="w-3.5 h-3.5" />
@@ -1209,6 +1282,115 @@ export function CoordinatorDashboard({
           </div>
         );
       })()}
+
+      {activeDoc &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] bg-neutral-950/95 flex flex-col"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Preview ${activeDoc.fileName}`}
+          >
+            {/* Top Lightbox Toolbar */}
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 h-14 border-b border-white/10 bg-neutral-950/90 shrink-0">
+              <div className="min-w-0 flex items-center gap-3">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-600/20 text-blue-300 border border-blue-500/30 shrink-0">
+                  {activeDoc.docType}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-white truncate">{activeDoc.fileName}</p>
+                  <p className="text-[11px] text-neutral-400 truncate">
+                    {activeDoc.student.user.fullName}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  size="sm"
+                  variant="success"
+                  onClick={async () => {
+                    await handleVerifyDoc(activeDoc.id, "VERIFIED");
+                    setActiveDoc(null);
+                  }}
+                  className="h-8 rounded-lg text-xs"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                  Verify
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    await handleVerifyDoc(activeDoc.id, "REJECTED");
+                    setActiveDoc(null);
+                  }}
+                  className="h-8 rounded-lg text-xs border-rose-400/40 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20 hover:text-white"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 mr-1" />
+                  Reject
+                </Button>
+                <a
+                  href={`/api/documents/${activeDoc.id}/download`}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-medium transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Download</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setActiveDoc(null)}
+                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
+                  aria-label="Close preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Edge-to-Edge Document Preview Canvas */}
+            <div className="flex-1 min-h-0 w-full flex items-center justify-center overflow-auto">
+              {docPreviewLoading ? (
+                <div className="text-sm text-neutral-300">Loading document preview...</div>
+              ) : docPreviewData?.kind === "pdf" && docPreviewData.url ? (
+                <iframe
+                  src={`${docPreviewData.url}#view=FitH`}
+                  title={activeDoc.fileName}
+                  className="w-full h-full border-0 bg-neutral-900"
+                />
+              ) : docPreviewData?.kind === "image" && docPreviewData.url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={docPreviewData.url}
+                  alt={activeDoc.fileName}
+                  className="max-w-full max-h-full object-contain p-4"
+                />
+              ) : docPreviewData?.kind === "text" ? (
+                <div className="w-full max-w-4xl h-full overflow-y-auto p-6 sm:p-10">
+                  <div className="bg-white text-neutral-900 rounded-xl p-6 sm:p-10 shadow-2xl whitespace-pre-wrap text-sm leading-relaxed font-sans">
+                    {docPreviewData.text}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center max-w-md px-6 space-y-4">
+                  <FileText className="w-10 h-10 text-neutral-400 mx-auto" />
+                  <p className="text-sm text-neutral-300">
+                    {docPreviewData?.message || "Inline preview is not available for this file."}
+                  </p>
+                  <a
+                    href={`/api/documents/${activeDoc.id}/download`}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Download {activeDoc.fileName}
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

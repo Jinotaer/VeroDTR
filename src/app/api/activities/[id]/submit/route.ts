@@ -6,7 +6,16 @@ import { getSessionUser } from "@/lib/auth";
 import { isPastDue } from "@/lib/activities";
 import { saveUploadedFile } from "@/lib/storage";
 
-const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt", ".png", ".jpg", ".jpeg", ".webp"]);
+const ALLOWED_MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".txt": "text/plain; charset=utf-8",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB per file
 const MAX_FILES = 10;
 
@@ -23,6 +32,14 @@ export async function POST(
   const activity = await prisma.activity.findUnique({ where: { id: activityId } });
   if (!activity) {
     return NextResponse.json({ error: "Activity not found." }, { status: 404 });
+  }
+
+  // Enforce department & cohort scoping so students cannot submit to other departments' activities
+  if (
+    user.studentProfile.coordinatorId !== activity.createdById ||
+    (activity.cohortId && user.studentProfile.cohortId !== activity.cohortId)
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   if (activity.status === "CLOSED") {
@@ -82,7 +99,7 @@ export async function POST(
         );
       }
       const ext = path.extname(f.name).toLowerCase();
-      if (!ALLOWED_EXTENSIONS.has(ext)) {
+      if (!(ext in ALLOWED_MIME_BY_EXT)) {
         return NextResponse.json(
           { error: `Unsupported format for "${f.name}". Allowed: PDF, DOC, DOCX, TXT, PNG, JPG, WEBP.` },
           { status: 400 }
@@ -99,18 +116,19 @@ export async function POST(
 
     for (const f of files) {
       const ext = path.extname(f.name).toLowerCase();
+      const safeMimeType = ALLOWED_MIME_BY_EXT[ext] || "application/octet-stream";
       const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
       const relativePath = `reports/${storedName}`;
       await saveUploadedFile(
         relativePath,
         Buffer.from(await f.arrayBuffer()),
-        f.type || "application/octet-stream"
+        safeMimeType
       );
       savedAttachments.push({
         fileName: f.name,
         filePath: relativePath,
         fileSize: f.size,
-        mimeType: f.type || "application/octet-stream",
+        mimeType: safeMimeType,
       });
     }
 

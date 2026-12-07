@@ -6,7 +6,14 @@ import { getSessionUser } from "@/lib/auth";
 import { saveUploadedFile } from "@/lib/storage";
 
 const ALLOWED_TYPES = new Set(["MOA", "ENDORSEMENT", "RESUME", "MEDICAL", "CONSENT"]);
-const ALLOWED_EXT = new Set([".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg"]);
+const ALLOWED_MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
 
 export async function GET() {
   const user = await getSessionUser();
@@ -49,7 +56,8 @@ export async function POST(request: Request) {
     }
 
     const ext = path.extname(file.name).toLowerCase();
-    if (!ALLOWED_EXT.has(ext)) {
+    const safeMimeType = ALLOWED_MIME_BY_EXT[ext];
+    if (!safeMimeType) {
       return NextResponse.json({ error: "Allowed formats: PDF, DOC, DOCX, PNG, JPG." }, { status: 400 });
     }
 
@@ -57,7 +65,7 @@ export async function POST(request: Request) {
     await saveUploadedFile(
       `documents/${storedName}`,
       Buffer.from(await file.arrayBuffer()),
-      file.type || "application/octet-stream"
+      safeMimeType
     );
 
     const doc = await prisma.complianceDocument.upsert({
@@ -71,7 +79,7 @@ export async function POST(request: Request) {
         fileName: file.name,
         filePath: `documents/${storedName}`,
         fileSize: file.size,
-        mimeType: file.type || "application/octet-stream",
+        mimeType: safeMimeType,
         status: "UPLOADED",
         remarks: null,
       },
@@ -81,7 +89,7 @@ export async function POST(request: Request) {
         fileName: file.name,
         filePath: `documents/${storedName}`,
         fileSize: file.size,
-        mimeType: file.type || "application/octet-stream",
+        mimeType: safeMimeType,
         status: "UPLOADED",
       },
     });

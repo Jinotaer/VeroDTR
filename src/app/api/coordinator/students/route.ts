@@ -65,6 +65,14 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid payload." }, { status: 400 });
   }
 
+  const existing = await prisma.studentProfile.findUnique({
+    where: { id: parsed.data.studentId },
+    select: { id: true, coordinatorId: true },
+  });
+  if (!existing || existing.coordinatorId !== user.id) {
+    return NextResponse.json({ error: "Student not found in your department." }, { status: 404 });
+  }
+
   const updated = await prisma.studentProfile.update({
     where: { id: parsed.data.studentId },
     data: { requiredHours: parsed.data.requiredHours },

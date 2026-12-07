@@ -49,27 +49,32 @@ export async function GET(
   }
 
   const ext = path.extname(targetFileName).toLowerCase();
-  const contentType =
-    ext === ".pdf"
-      ? "application/pdf"
-      : ext === ".txt"
-      ? "text/plain; charset=utf-8"
-      : ext === ".png"
-      ? "image/png"
-      : ext === ".jpg" || ext === ".jpeg"
-      ? "image/jpeg"
-      : ext === ".webp"
-      ? "image/webp"
-      : targetMimeType || "application/octet-stream";
+  const SAFE_INLINE_TYPES: Record<string, string> = {
+    ".pdf": "application/pdf",
+    ".txt": "text/plain; charset=utf-8",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+  };
+  const DOWNLOAD_TYPES: Record<string, string> = {
+    ...SAFE_INLINE_TYPES,
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  };
+  const canInline = inline && ext in SAFE_INLINE_TYPES;
+  const contentType = DOWNLOAD_TYPES[ext] || "application/octet-stream";
 
   try {
     const fileBuffer = await readUploadedFile(targetFilePath);
-    const safeFileName = targetFileName.replace(/"/g, "");
+    const safeFileName = targetFileName.replace(/["\r\n]/g, "");
     return new NextResponse(new Uint8Array(fileBuffer), {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${safeFileName}"`,
+        "Content-Disposition": `${canInline ? "inline" : "attachment"}; filename="${safeFileName}"`,
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox",
       },
     });
   } catch {

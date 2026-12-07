@@ -91,7 +91,7 @@ export async function GET(request: Request) {
       email_verified?: boolean;
     };
 
-    if (!profile.email || profile.email_verified === false) {
+    if (!profile.email || profile.email_verified !== true) {
       const failUrl = new URL(fallbackPage, origin);
       failUrl.searchParams.set("error", "google_email_unverified");
       return NextResponse.redirect(failUrl);
@@ -106,7 +106,23 @@ export async function GET(request: Request) {
     if (!user) {
       const randomSecret = crypto.randomBytes(32).toString("hex");
       const passwordHash = await bcrypt.hash(randomSecret, 10);
-      const role = state.role === "COORDINATOR" ? "COORDINATOR" : "STUDENT";
+      let role: "STUDENT" | "COORDINATOR" =
+        state.role === "COORDINATOR" ? "COORDINATOR" : "STUDENT";
+
+      // Prevent bypassing Coordinator signup gates via Google OAuth
+      if (role === "COORDINATOR") {
+        const requiredCode = (process.env.COORDINATOR_SIGNUP_CODE || "").trim();
+        const allowedDomainsRaw = (process.env.COORDINATOR_ALLOWED_DOMAINS || "").trim();
+        const allowedDomains = allowedDomainsRaw
+          .split(",")
+          .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+          .filter(Boolean);
+        const emailDomain = email.split("@")[1] || "";
+        const domainAllowed = allowedDomains.length === 0 || allowedDomains.includes(emailDomain);
+        if (requiredCode || !domainAllowed) {
+          role = "STUDENT";
+        }
+      }
 
       let matchedCoordinatorId: string | null = null;
       let matchedCohort: {
@@ -209,12 +225,18 @@ export async function GET(request: Request) {
       fullName: user.fullName,
     });
 
-    const destination =
-      state.nextPath && state.nextPath.startsWith("/")
+    const candidatePath =
+      state.nextPath &&
+      state.nextPath.startsWith("/") &&
+      !state.nextPath.startsWith("//") &&
+      !state.nextPath.startsWith("/\\")
         ? state.nextPath
         : roleHomePath(user.role);
 
-    return NextResponse.redirect(new URL(destination, origin));
+    const destUrl = new URL(candidatePath, origin);
+    const safeUrl = destUrl.origin === origin ? destUrl : new URL(roleHomePath(user.role), origin);
+
+    return NextResponse.redirect(safeUrl);
   } catch (err) {
     console.error("Google OAuth callback error:", err);
     const failUrl = new URL(fallbackPage, origin);

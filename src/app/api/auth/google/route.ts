@@ -23,13 +23,17 @@ export async function GET(request: Request) {
     return NextResponse.redirect(errUrl);
   }
 
+  const safeNextPath =
+    nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.startsWith("/\\")
+      ? nextPath
+      : "";
   const nonce = crypto.randomBytes(24).toString("hex");
   const statePayload = JSON.stringify({
     nonce,
     role,
     inviteCode,
     departmentName,
-    nextPath: nextPath.startsWith("/") ? nextPath : "",
+    nextPath: safeNextPath,
     source,
   });
 

@@ -12,6 +12,18 @@ export async function GET(request: Request) {
   const q = (searchParams.get("q") || "").trim().toLowerCase();
   const cohortId = searchParams.get("cohortId") || "";
 
+  let ownedCohortId = "";
+  if (cohortId) {
+    const owned = await prisma.ojtCohort.findFirst({
+      where: { id: cohortId, coordinatorId: user.id },
+      select: { id: true },
+    });
+    if (!owned) {
+      return NextResponse.json({ error: "Cohort not found." }, { status: 404 });
+    }
+    ownedCohortId = owned.id;
+  }
+
   const [students, pendingInvites] = await Promise.all([
     prisma.user.findMany({
       where: { role: "STUDENT" },
@@ -27,9 +39,9 @@ export async function GET(request: Request) {
       orderBy: { fullName: "asc" },
       take: 60,
     }),
-    cohortId
+    ownedCohortId
       ? prisma.cohortInvitation.findMany({
-          where: { cohortId, status: "PENDING" },
+          where: { cohortId: ownedCohortId, status: "PENDING" },
           select: { email: true },
         })
       : Promise.resolve([]),

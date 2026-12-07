@@ -45,6 +45,12 @@ export async function GET(
   }
 
   if (user.role === "STUDENT" && user.studentProfile) {
+    if (
+      user.studentProfile.coordinatorId !== activity.createdById ||
+      (activity.cohortId && user.studentProfile.cohortId !== activity.cohortId)
+    ) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     const mySubmission =
       activity.submissions.find((s) => s.studentId === user.studentProfile!.id) ?? null;
     const studentState = computeStudentActivityState(activity, mySubmission);
@@ -66,6 +72,10 @@ export async function GET(
         mySubmission,
       },
     });
+  }
+
+  if (user.role !== "COORDINATOR" || activity.createdById !== user.id) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   // Coordinator view: roster scoped to target cohort (or all department students)
@@ -143,6 +153,11 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  const existing = await prisma.activity.findUnique({ where: { id }, select: { createdById: true } });
+  if (!existing || existing.createdById !== user.id) {
+    return NextResponse.json({ error: "Activity not found." }, { status: 404 });
+  }
+
   const body = await request.json();
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) {
@@ -179,6 +194,11 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  const existing = await prisma.activity.findUnique({ where: { id }, select: { createdById: true } });
+  if (!existing || existing.createdById !== user.id) {
+    return NextResponse.json({ error: "Activity not found." }, { status: 404 });
+  }
+
   await prisma.activity.delete({ where: { id } });
   return NextResponse.json({ ok: true });
 }

@@ -29,6 +29,7 @@ export default function RegisterPage() {
     email: "",
     password: "",
     confirmPassword: "",
+    coordinatorAccessCode: "",
   });
   const [loading, setLoading] = useState(false);
 
@@ -63,6 +64,10 @@ export default function RegisterPage() {
           password: form.password,
           studentNumber: role === "STUDENT" ? form.idNumber : undefined,
           inviteCode: role === "STUDENT" && inviteCode ? inviteCode : undefined,
+          coordinatorAccessCode:
+            role === "COORDINATOR" && form.coordinatorAccessCode.trim()
+              ? form.coordinatorAccessCode.trim()
+              : undefined,
         }),
       });
       const data = await res.json();
@@ -134,6 +139,22 @@ export default function RegisterPage() {
               className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600"
             />
           </div>
+
+          {role === "COORDINATOR" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="reg-coord-code" className="text-xs font-semibold text-slate-800">
+                Coordinator Access Code
+              </Label>
+              <Input
+                id="reg-coord-code"
+                type="password"
+                value={form.coordinatorAccessCode}
+                onChange={(e) => setForm({ ...form, coordinatorAccessCode: e.target.value })}
+                placeholder="Provided by department admin (if enabled)"
+                className="h-11 rounded-xl border-slate-200 bg-white focus-visible:ring-2 focus-visible:ring-blue-600/20 focus-visible:border-blue-600"
+              />
+            </div>
+          )}
 
           {/* 2. Full Name */}
           <div className="space-y-1.5">

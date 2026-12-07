@@ -5,7 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { saveUploadedFile } from "@/lib/storage";
 
-const ALLOWED_EXTENSIONS = new Set([".pdf", ".doc", ".docx", ".txt"]);
+const ALLOWED_MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".txt": "text/plain; charset=utf-8",
+};
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
 
 export async function GET() {
@@ -64,7 +69,8 @@ export async function POST(request: Request) {
     }
 
     const ext = path.extname(file.name).toLowerCase();
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
+    const safeMimeType = ALLOWED_MIME_BY_EXT[ext];
+    if (!safeMimeType) {
       return NextResponse.json(
         { error: "Unsupported file format. Allowed: PDF, DOC, DOCX, TXT." },
         { status: 400 }
@@ -73,11 +79,7 @@ export async function POST(request: Request) {
 
     const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;
     const bytes = Buffer.from(await file.arrayBuffer());
-    await saveUploadedFile(
-      `reports/${storedName}`,
-      bytes,
-      file.type || "application/octet-stream"
-    );
+    await saveUploadedFile(`reports/${storedName}`, bytes, safeMimeType);
 
     const weekNumber =
       weekNumberRaw && String(weekNumberRaw).trim() !== ""
@@ -93,7 +95,7 @@ export async function POST(request: Request) {
         fileName: file.name,
         filePath: `reports/${storedName}`,
         fileSize: file.size,
-        mimeType: file.type || "application/octet-stream",
+        mimeType: safeMimeType,
         summary: summary || null,
         status: "SUBMITTED",
       },

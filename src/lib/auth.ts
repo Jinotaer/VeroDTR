@@ -32,7 +32,13 @@ export interface SessionPayload {
 const SESSION_COOKIE = "ojt_track_session";
 
 function getSecretKey(): Uint8Array {
-  const secret = process.env.JWT_SECRET || "ojt-track-local-dev-secret-change-in-production-2026";
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("JWT_SECRET environment variable must be configured in production.");
+    }
+    return new TextEncoder().encode("ojt-track-local-dev-secret-change-in-production-2026");
+  }
   return new TextEncoder().encode(secret);
 }
 

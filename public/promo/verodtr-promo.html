@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeroDTR — 2-Minute Promotional System Demo (1080p @ 60fps + Voiceover)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0b1120;
+      --border: rgba(255, 255, 255, 0.1);
+      --blue: #2563eb;
+      --blue-hover: #1d4ed8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 50% 0%, #172554 0%, var(--bg) 60%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      gap: 16px;
+    }
+    .studio-header {
+      width: 100%;
+      max-width: 1220px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand-badge {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 14px;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.45);
+    }
+    .meta-tags {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .tag {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 1220px;
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #eff6ff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(37, 99, 235, 0.25);
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: rgba(15, 23, 42, 0.38);
+      backdrop-filter: blur(4px);
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    .play-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .play-btn-big {
+      width: 88px;
+      height: 88px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 18px 45px rgba(37, 99, 235, 0.55);
+      transition: transform 0.2s ease;
+    }
+    .play-overlay:hover .play-btn-big { transform: scale(1.07); }
+    .play-triangle {
+      width: 0; height: 0;
+      border-top: 17px solid transparent;
+      border-bottom: 17px solid transparent;
+      border-left: 28px solid #fff;
+      margin-left: 6px;
+    }
+    .play-caption {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 9px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    .rec-badge {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fecaca;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+    .rec-badge.active { display: inline-flex; }
+    .rec-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+      animation: pulse 1s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+    .controls {
+      width: 100%;
+      max-width: 1220px;
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      backdrop-filter: blur(12px);
+    }
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .scrubber {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .scrubber-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b82f6, #2563eb);
+    }
+    .time-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      min-width: 96px;
+      text-align: right;
+    }
+    .btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--blue);
+      border-color: rgba(96, 165, 250, 0.4);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--blue-hover); }
+    .scene-pill {
+      font-size: 12px;
+      font-weight: 600;
+      color: #93c5fd;
+      background: rgba(37, 99, 235, 0.16);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <div class="studio-header">
+    <div class="brand-pill">
+      <div class="brand-badge">V</div>
+      <span>VeroDTR — Official 2-Minute Promotional Video</span>
+    </div>
+    <div class="meta-tags">
+      <span class="tag">Real Captured UI</span>
+      <span class="tag">Studio Neural Voiceover</span>
+      <span class="tag">1920 × 1080 · 60 FPS</span>
+      <span class="tag">02:18 Duration</span>
+    </div>
+  </div>
+
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="stage" width="1920" height="1080"></canvas>
+    <div class="play-overlay" id="playOverlay">
+      <div class="play-btn-big"><div class="play-triangle"></div></div>
+      <div class="play-caption">Click to Play 2-Minute VeroDTR Promotional Video (with Voiceover)</div>
+    </div>
+    <div class="rec-badge" id="recBadge">
+      <span class="rec-dot"></span>
+      <span id="recText">RECORDING 1080P · 00:00</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="scrubber-row">
+      <span class="scene-pill" id="sceneLabel">01 · Opening Hook</span>
+      <div class="scrubber" id="scrubber">
+        <div class="scrubber-fill" id="scrubberFill"></div>
+      </div>
+      <span class="time-label" id="timeLabel">00:00 / 02:18</span>
+    </div>
+    <div class="btn-row">
+      <div class="btn-group">
+        <button id="btnPlay" class="btn-primary">Play</button>
+        <button id="btnRestart">Restart</button>
+        <button id="btnVoice">Voiceover: ON</button>
+        <button id="btnMute">Music: ON</button>
+        <button id="btnCaptions">Captions: ON</button>
+        <button id="btnFullscreen">Fullscreen</button>
+      </div>
+      <div class="btn-group">
+        <button id="btnExport" class="btn-primary">Export 1080p Video (.webm)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const W = 1920;
+      const H = 1080;
+      const DURATION = 138.0;
+
+      const canvas = document.getElementById("stage");
+      const ctx = canvas.getContext("2d");
+      const stageWrap = document.getElementById("stageWrap");
+      const playOverlay = document.getElementById("playOverlay");
+      const btnPlay = document.getElementById("btnPlay");
+      const btnRestart = document.getElementById("btnRestart");
+      const btnVoice = document.getElementById("btnVoice");
+      const btnMute = document.getElementById("btnMute");
+      const btnCaptions = document.getElementById("btnCaptions");
+      const btnFullscreen = document.getElementById("btnFullscreen");
+      const btnExport = document.getElementById("btnExport");
+      const scrubber = document.getElementById("scrubber");
+      const scrubberFill = document.getElementById("scrubberFill");
+      const timeLabel = document.getElementById("timeLabel");
+      const sceneLabel = document.getElementById("sceneLabel");
+      const recBadge = document.getElementById("recBadge");
+      const recText = document.getElementById("recText");
+
+      // Declared early so cached image onload never hits TDZ
+      let isReady = false;
+      let playing = false;
+      let currentTime = 0;
+      let lastFrameMs = 0;
+      let exporting = false;
+      let mediaRecorder = null;
+      let recordedChunks = [];
+      let voiceEnabled = true;
+      let musicEnabled = true;
+      let captionsEnabled = true;
+
+      // =========================================================================
+      // PRELOAD REAL CAPTURED VERODTR RETINA SCREENSHOTS
+      // =========================================================================
+      const SHOT_FILES = {
+        landing: "./shots/01-landing.png",
+        coordCohorts: "./shots/03-coord-cohorts.png",
+        coordInvite: "./shots/04-coord-invite.png",
+        coordAttendance: "./shots/05-coord-attendance.png",
+        coordReports: "./shots/06-coord-reports.png",
+        studentOverview: "./shots/07-student-overview.png",
+        studentAttendance: "./shots/08-student-attendance.png",
+        studentReports: "./shots/09-student-reports.png",
+        studentMobile: "./shots/10-student-mobile.png",
+      };
+
+      const shots = {};
+      for (const [key, src] of Object.entries(SHOT_FILES)) {
+        const img = new Image();
+        img.onload = () => {
+          if (isReady && !playing) drawFrame(currentTime);
+        };
+        img.src = src;
+        shots[key] = img;
+      }
+
+      // =========================================================================
+      // VOICEOVER SCRIPT & EXACT NON-OVERLAPPING TIMELINE CUES (MEASURED MP3 DURATIONS)
+      // =========================================================================
+      const VO_TRACKS = [
+        {
+          id: "vo-01",
+          start: 0.6,
+          dur: 11.18,
+          end: 11.8,
+          src: "./audio/vo-01.mp3",
+          caption: "Every semester, thousands of OJT hours are still tracked on paper sheets and spreadsheets. There is a better way — meet VeroDTR.",
+        },
+        {
+          id: "vo-02",
+          start: 13.0,
+          dur: 13.63,
+          end: 26.65,
+          src: "./audio/vo-02.mp3",
+          caption: "VeroDTR is the verified OJT monitoring platform built for modern campuses — uniting attendance, shift guardrails, reports, and official DTRs.",
+        },
+        {
+          id: "vo-03",
+          start: 27.7,
+          dur: 11.35,
+          end: 39.1,
+          src: "./audio/vo-03.mp3",
+          caption: "It starts in the Coordinator Portal: organize every college department into structured OJT cohorts with required practicum hours.",
+        },
+        {
+          id: "vo-04",
+          start: 40.2,
+          dur: 12.65,
+          end: 52.9,
+          src: "./audio/vo-04.mp3",
+          caption: "Onboarding a class takes seconds — copy a shareable invite link, share a join code, or invite students directly by name, ID, or email.",
+        },
+        {
+          id: "vo-05",
+          start: 54.0,
+          dur: 12.82,
+          end: 66.85,
+          src: "./audio/vo-05.mp3",
+          caption: "Stay ahead in real time. The Attendance Monitor distinguishes live photo-verified punches from manual entries across every host company.",
+        },
+        {
+          id: "vo-06",
+          start: 68.0,
+          dur: 10.94,
+          end: 78.95,
+          src: "./audio/vo-06.mp3",
+          caption: "Post structured narrative report bins with clear deadlines — and VeroDTR automatically notifies every enrolled student.",
+        },
+        {
+          id: "vo-07",
+          start: 80.1,
+          dur: 11.98,
+          end: 92.1,
+          src: "./audio/vo-07.mp3",
+          caption: "In the Student Portal, interns track rendered hours, remaining balance, projected completion dates, and daily pace at a glance.",
+        },
+        {
+          id: "vo-08",
+          start: 93.3,
+          dur: 15.0,
+          end: 108.35,
+          src: "./audio/vo-08.mp3",
+          caption: "AM/PM shift guardrails and watermarked photo proof lock in every punch — ready to export as an official CSC Form 48 DTR in one click.",
+        },
+        {
+          id: "vo-09",
+          start: 109.5,
+          dur: 11.04,
+          end: 120.55,
+          src: "./audio/vo-09.mp3",
+          caption: "Attach multiple PDFs, documents, and site photos with auto-saved drafts and a full-screen lightbox viewer for instant review.",
+        },
+        {
+          id: "vo-10",
+          start: 121.7,
+          dur: 14.59,
+          end: 136.35,
+          src: "./audio/vo-10.mp3",
+          caption: "Installable on any phone with an edge-to-edge mobile experience. Verified OJT. Zero paperwork. Get started at verodtr.vercel.app.",
+        },
+      ];
+
+      // =========================================================================
+      // EASING & MOTION PRIMITIVES
+      // =========================================================================
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const seg = (t, start, dur) => clamp01((t - start) / Math.max(0.0001, dur));
+      const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+      const easeInOutCubic = (x) => {
+        const t = clamp01(x);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      };
+      const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp01(x)));
+      const easeOutBack = (x) => {
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const t = clamp01(x);
+        return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+      };
+
+      const C = {
+        blue: "#2563EB",
+        blueDark: "#1D4ED8",
+        emerald: "#10B981",
+        slate950: "#0B1221",
+        slate900: "#0F172A",
+        slate700: "#334155",
+        slate500: "#64748B",
+        slate200: "#E2E8F0",
+        white: "#FFFFFF",
+      };
+
+      function rrect(x, y, w, h, r) {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+
+      function drawVeroMark(cx, cy, size, shadow = false) {
+        ctx.save();
+        if (shadow) {
+          ctx.shadowColor = "rgba(37, 99, 235, 0.38)";
+          ctx.shadowBlur = size * 0.45;
+          ctx.shadowOffsetY = size * 0.14;
+        }
+        const half = size / 2;
+        rrect(cx - half, cy - half, size, size, size * 0.26);
+        const g = ctx.createLinearGradient(cx - half, cy - half, cx + half, cy + half);
+        g.addColorStop(0, "#2563EB");
+        g.addColorStop(1, "#1D4ED8");
+        ctx.fillStyle = g;
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        const s = size / 100;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.beginPath();
+        ctx.moveTo(-28 * s, -22 * s);
+        ctx.lineTo(-11 * s, -22 * s);
+        ctx.lineTo(-2 * s, 12 * s);
+        ctx.lineTo(-9 * s, 26 * s);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(14 * s, -26 * s);
+        ctx.lineTo(31 * s, -26 * s);
+        ctx.lineTo(7 * s, 28 * s);
+        ctx.lineTo(-8 * s, 28 * s);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawStudioBackdrop(t, dark = false) {
+        if (dark) {
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, "#090F1E");
+          g.addColorStop(0.5, "#0F172A");
+          g.addColorStop(1, "#1E293B");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+          const rg = ctx.createRadialGradient(W * 0.5, H * 0.45, 0, W * 0.5, H * 0.45, 680);
+          rg.addColorStop(0, "rgba(37, 99, 235, 0.24)");
+          rg.addColorStop(1, "rgba(37, 99, 235, 0)");
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, W, H);
+          return;
+        }
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, "#DBEAFE");
+        g.addColorStop(0.5, "#F1F5F9");
+        g.addColorStop(1, "#FFFFFF");
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        const ax = W * 0.2 + Math.sin(t * 0.4) * 90;
+        const ay = H * 0.24 + Math.cos(t * 0.3) * 50;
+        const rg1 = ctx.createRadialGradient(ax, ay, 0, ax, ay, 560);
+        rg1.addColorStop(0, "rgba(37, 99, 235, 0.14)");
+        rg1.addColorStop(1, "rgba(37, 99, 235, 0)");
+        ctx.fillStyle = rg1;
+        ctx.fillRect(0, 0, W, H);
+
+        const bx = W * 0.82 + Math.cos(t * 0.35) * 80;
+        const by = H * 0.78 + Math.sin(t * 0.28) * 45;
+        const rg2 = ctx.createRadialGradient(bx, by, 0, bx, by, 520);
+        rg2.addColorStop(0, "rgba(56, 189, 248, 0.16)");
+        rg2.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = rg2;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      function drawDesktopWindow(img, opts) {
+        const {
+          x, y, w, h,
+          url = "verodtr.vercel.app",
+          zoom = 1,
+          focusX = 0.5,
+          focusY = 0.5,
+          alpha = 1,
+        } = opts;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.save();
+        ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
+        ctx.shadowBlur = 70;
+        ctx.shadowOffsetY = 26;
+        rrect(x, y, w, h, 20);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.restore();
+
+        rrect(x, y, w, h, 20);
+        ctx.clip();
+
+        const barH = 38;
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillRect(x, y, w, barH);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.fillRect(x, y + barH - 1, w, 1);
+
+        ["#EF4444", "#F59E0B", "#10B981"].forEach((col, i) => {
+          ctx.beginPath();
+          ctx.arc(x + 20 + i * 17, y + barH / 2, 5.2, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+        });
+
+        rrect(x + w / 2 - 195, y + 7, 390, 24, 12);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.strokeStyle = "#E2E8F0";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.font = "500 12px Inter, sans-serif";
+        ctx.fillStyle = "#475569";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(url, x + w / 2, y + barH / 2 + 0.5);
+
+        const vpX = x;
+        const vpY = y + barH;
+        const vpW = w;
+        const vpH = h - barH;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(vpX, vpY, vpW, vpH);
+        ctx.clip();
+
+        if (img && img.complete && img.naturalWidth > 0) {
+          const imgRatio = img.naturalWidth / img.naturalHeight;
+          let baseW = vpW;
+          let baseH = vpW / imgRatio;
+          if (baseH < vpH) {
+            baseH = vpH;
+            baseW = vpH * imgRatio;
+          }
+          const drawW = baseW * zoom;
+          const drawH = baseH * zoom;
+          const drawX = vpX + vpW * focusX - drawW * focusX;
+          const drawY = vpY + vpH * focusY - drawH * focusY;
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        } else {
+          ctx.fillStyle = "#F8FAFC";
+          ctx.fillRect(vpX, vpY, vpW, vpH);
+        }
+        ctx.restore();
+
+        rrect(x, y, w, h, 20);
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawMobileDevice(img, x, y, w, h, alpha = 1) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+        ctx.shadowBlur = 55;
+        ctx.shadowOffsetY = 24;
+        rrect(x, y, w, h, 50);
+        ctx.fillStyle = "#0F172A";
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const pad = 11;
+        rrect(x + pad, y + pad, w - pad * 2, h - pad * 2, 40);
+        ctx.clip();
+        if (img && img.complete && img.naturalWidth > 0) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(img, x + pad, y + pad, w - pad * 2, h - pad * 2);
+        } else {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(x + pad, y + pad, w - pad * 2, h - pad * 2);
+        }
+        ctx.restore();
+      }
+
+      // Top promotional chapter badge + optional floating feature pills on top-right
+      function drawPromoHeader(roleTag, roleColor, pills = [], progress = 1) {
+        if (progress <= 0) return;
+        const p = easeOutCubic(progress);
+        ctx.save();
+        ctx.globalAlpha = p;
+        const topY = lerp(10, 22, p);
+
+        ctx.font = "700 13.5px Inter, sans-serif";
+        const tw = ctx.measureText(roleTag).width;
+        rrect(72, topY, tw + 46, 38, 19);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(37, 99, 235, 0.22)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(92, topY + 19, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = roleColor;
+        ctx.fill();
+        ctx.fillStyle = C.slate900;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(roleTag, 106, topY + 19.5);
+
+        // Right-aligned promotional feature pills
+        let rx = W - 72;
+        ctx.font = "600 13px Inter, sans-serif";
+        for (let i = pills.length - 1; i >= 0; i--) {
+          const text = pills[i];
+          const pw = ctx.measureText(text).width + 30;
+          rx -= pw;
+          rrect(rx, topY + 2, pw, 34, 17);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+          ctx.fill();
+          ctx.fillStyle = "#E2E8F0";
+          ctx.textAlign = "center";
+          ctx.fillText(text, rx + pw / 2, topY + 19.5);
+          rx -= 10;
+        }
+        ctx.restore();
+      }
+
+      // Broadcast-style synced voiceover subtitle bar at bottom-center
+      function drawSubtitleBar(t) {
+        if (!captionsEnabled) return;
+        const active = VO_TRACKS.find((v) => t >= v.start && t <= v.end);
+        if (!active) return;
+
+        const fadeIn = easeOutCubic(seg(t, active.start, 0.35));
+        const fadeOut = 1 - easeOutCubic(seg(t, active.end - 0.35, 0.35));
+        const alpha = Math.min(fadeIn, fadeOut);
+        if (alpha <= 0.01) return;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = "600 22px Inter, sans-serif";
+
+        // Wrap caption cleanly into max 2 lines
+        const maxLineW = 1360;
+        const words = active.caption.split(" ");
+        const lines = [];
+        let line = "";
+        for (const w of words) {
+          const test = line ? line + " " + w : w;
+          if (ctx.measureText(test).width > maxLineW && line) {
+            lines.push(line);
+            line = w;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+
+        const lineH = 31;
+        const boxH = lines.length * lineH + 28;
+        const boxW = Math.min(maxLineW + 64, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 64);
+        const bx = (W - boxW) / 2;
+        const by = H - boxH - 22;
+
+        ctx.shadowColor = "rgba(15, 23, 42, 0.35)";
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 8;
+        rrect(bx, by, boxW, boxH, 16);
+        ctx.fillStyle = "rgba(11, 18, 33, 0.88)";
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        rrect(bx, by, boxW, boxH, 16);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        lines.forEach((ln, idx) => {
+          ctx.fillText(ln, W / 2, by + 14 + lineH / 2 + idx * lineH);
+        });
+        ctx.restore();
+      }
+
+      function drawCursor(x, y, clickProgress = 0) {
+        if (clickProgress > 0 && clickProgress < 1) {
+          const r = lerp(8, 54, easeOutCubic(clickProgress));
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(37, 99, 235, ${1 - clickProgress})`;
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.translate(x, y);
+        const s = clickProgress > 0 && clickProgress < 0.35 ? 0.88 : 1;
+        ctx.scale(s, s);
+        ctx.shadowColor = "rgba(15, 23, 42, 0.38)";
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 30);
+        ctx.lineTo(7.5, 23);
+        ctx.lineTo(13, 34);
+        ctx.lineTo(17.5, 31.5);
+        ctx.lineTo(12, 20.5);
+        ctx.lineTo(22, 20.5);
+        ctx.closePath();
+        ctx.fillStyle = "#0F172A";
+        ctx.fill();
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawToast(text, progress) {
+        if (progress <= 0) return;
+        const p = easeOutBack(progress);
+        const ty = lerp(160, 82, p);
+        ctx.save();
+        ctx.shadowColor = "rgba(15, 23, 42, 0.25)";
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 10;
+        rrect(W - 415, ty, 342, 54, 14);
+        ctx.fillStyle = "#0F172A";
+        ctx.fill();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(W - 388, ty + 27, 9, 0, Math.PI * 2);
+        ctx.fillStyle = C.emerald;
+        ctx.fill();
+        ctx.font = "600 14.5px Inter, sans-serif";
+        ctx.fillStyle = "#FFFFFF";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(text, W - 366, ty + 28);
+      }
+
+      // =========================================================================
+      // 10 CHOREOGRAPHED PROMOTIONAL ACTS (120 SECONDS TOTAL)
+      // =========================================================================
+
+      // Act 1 (0s - 11s): Promotional Cold Open — Problem to "Meet VeroDTR"
+      function renderAct1(t) {
+        const lt = t;
+        const revealP = easeInOutCubic(seg(lt, 6.2, 1.3));
+        drawStudioBackdrop(t, revealP < 0.5);
+
+        if (revealP < 1) {
+          ctx.save();
+          ctx.globalAlpha = 1 - revealP;
+          const items = [
+            { text: "Paper DTR Sheets", at: 0.6 },
+            { text: "Scattered Report Folders", at: 2.0 },
+            { text: "Endless Spreadsheets", at: 3.4 },
+          ];
+          const strikeP = easeOutCubic(seg(lt, 4.8, 0.9));
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          items.forEach((it, idx) => {
+            const p = easeOutCubic(seg(lt, it.at, 0.65));
+            if (p <= 0) return;
+            const y = 340 + idx * 130 + (1 - p) * 28;
+            ctx.save();
+            ctx.globalAlpha = p * (1 - revealP);
+            ctx.font = "800 64px Inter, sans-serif";
+            ctx.fillStyle = strikeP > 0 ? "#64748B" : "#F8FAFC";
+            ctx.fillText(it.text, W / 2, y);
+            if (strikeP > 0) {
+              const tw = ctx.measureText(it.text).width;
+              ctx.strokeStyle = "#EF4444";
+              ctx.lineWidth = 6;
+              ctx.beginPath();
+              ctx.moveTo(W / 2 - tw / 2 - 14, y);
+              ctx.lineTo(W / 2 - tw / 2 - 14 + (tw + 28) * strikeP, y);
+              ctx.stroke();
+            }
+            ctx.restore();
+          });
+          ctx.restore();
+        }
+
+        if (revealP > 0) {
+          ctx.save();
+          ctx.globalAlpha = revealP;
+          drawStudioBackdrop(t, false);
+          const markP = easeOutBack(seg(lt, 6.7, 0.95));
+          drawVeroMark(W / 2, H / 2 - 110, 168 * markP, true);
+
+          const txtP = easeOutCubic(seg(lt, 7.2, 0.85));
+          ctx.globalAlpha = txtP * revealP;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.font = "900 92px Inter, sans-serif";
+          ctx.fillStyle = C.slate950;
+          ctx.fillText("Meet VeroDTR", W / 2, H / 2 + 56 + (1 - txtP) * 24);
+          ctx.font = "600 30px Inter, sans-serif";
+          ctx.fillStyle = C.blue;
+          ctx.fillText("Verified OJT Monitoring for Modern Campuses", W / 2, H / 2 + 132 + (1 - txtP) * 18);
+          ctx.restore();
+        }
+      }
+
+      // Act 2 (12.5s - 27.2s): Real Landing Page Showcase
+      function renderAct2(t) {
+        const lt = t - 12.5;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 1.0));
+        const zoomP = easeInOutCubic(seg(lt, 11.4, 2.4));
+
+        drawDesktopWindow(shots.landing, {
+          x: 150,
+          y: lerp(155, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app",
+          zoom: lerp(1.0, 1.24, zoomP),
+          focusX: 0.56,
+          focusY: 0.48,
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 9.2, 1.8));
+        if (curP > 0) {
+          drawCursor(lerp(1440, 1060, curP), lerp(790, 545, curP), seg(lt, 11.2, 0.55));
+        }
+        drawPromoHeader("VERODTR PLATFORM", C.blue, ["Desktop & Mobile PWA", "100% Cloud-Synced"], seg(lt, 0.3, 0.6));
+      }
+
+      // Act 3 (27.2s - 39.7s): Real Coordinator Cohorts
+      function renderAct3(t) {
+        const lt = t - 27.2;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.9));
+        const panP = easeInOutCubic(seg(lt, 1.8, 6.8));
+
+        drawDesktopWindow(shots.coordCohorts, {
+          x: 150,
+          y: lerp(140, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/coordinator/cohorts",
+          zoom: lerp(1.0, 1.13, panP),
+          focusX: lerp(0.42, 0.85, panP),
+          focusY: 0.36,
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 8.6, 1.8));
+        if (curP > 0) {
+          drawCursor(lerp(820, 1650, curP), lerp(710, 428, curP), seg(lt, 10.6, 0.55));
+        }
+        drawPromoHeader("COORDINATOR PORTAL · COHORTS", C.blue, ["Department Batches", "Custom Hour Targets"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 4 (39.7s - 53.5s): Real Coordinator Invite Modal
+      function renderAct4(t) {
+        const lt = t - 39.7;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.75));
+        const zoomM = easeInOutCubic(seg(lt, 1.0, 4.8));
+
+        drawDesktopWindow(shots.coordInvite, {
+          x: 150,
+          y: 74,
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/coordinator/cohorts",
+          zoom: lerp(1.0, 1.24, zoomM),
+          focusX: 0.5,
+          focusY: 0.48,
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 4.8, 1.8));
+        if (curP > 0) {
+          drawCursor(lerp(1320, 1140, curP), lerp(740, 466, curP), seg(lt, 6.8, 0.55));
+        }
+        if (lt >= 7.05) {
+          drawToast("Invite link copied to clipboard!", seg(lt, 7.05, 0.6));
+        }
+        drawPromoHeader("COORDINATOR PORTAL · ONBOARDING", C.blue, ["Shareable Link", "Join Code", "Email Search"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 5 (53.5s - 67.5s): Real Coordinator Attendance Monitor
+      function renderAct5(t) {
+        const lt = t - 53.5;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.85));
+        const panP = easeInOutCubic(seg(lt, 1.2, 10.5));
+
+        drawDesktopWindow(shots.coordAttendance, {
+          x: 150,
+          y: lerp(130, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/coordinator/attendance",
+          zoom: lerp(1.0, 1.15, panP),
+          focusX: lerp(0.32, 0.74, panP),
+          focusY: lerp(0.30, 0.62, panP),
+          alpha: enterP,
+        });
+
+        drawPromoHeader("COORDINATOR PORTAL · ATTENDANCE MONITOR", C.emerald, ["Live Punch vs. Manual", "Photo-Verified Proofs"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 6 (67.5s - 79.6s): Real Coordinator Narrative Report Bins
+      function renderAct6(t) {
+        const lt = t - 67.5;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.85));
+        const zoomP = easeInOutCubic(seg(lt, 1.4, 5.5));
+
+        drawDesktopWindow(shots.coordReports, {
+          x: 150,
+          y: lerp(130, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/coordinator/reports",
+          zoom: lerp(1.0, 1.13, zoomP),
+          focusX: 0.64,
+          focusY: 0.34,
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 5.2, 1.6));
+        if (curP > 0) {
+          drawCursor(lerp(900, 1520, curP), lerp(680, 248, curP), seg(lt, 7.0, 0.55));
+        }
+        drawPromoHeader("COORDINATOR PORTAL · NARRATIVE BINS", C.blue, ["Auto Student Alerts", "Inline Review"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 7 (79.6s - 92.8s): Real Student OJT Overview Dashboard
+      function renderAct7(t) {
+        const lt = t - 79.6;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.9));
+        const panP = easeInOutCubic(seg(lt, 1.6, 7.2));
+
+        drawDesktopWindow(shots.studentOverview, {
+          x: 150,
+          y: lerp(140, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/student",
+          zoom: lerp(1.0, 1.14, panP),
+          focusX: lerp(0.40, 0.72, panP),
+          focusY: lerp(0.58, 0.26, panP),
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 9.2, 1.6));
+        if (curP > 0) {
+          drawCursor(lerp(950, 1465, curP), lerp(650, 236, curP), seg(lt, 11.0, 0.55));
+        }
+        drawPromoHeader("STUDENT PORTAL · OJT OVERVIEW", C.emerald, ["127.9h Rendered", "Projected Finish Date", "Daily Pace"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 8 (92.8s - 109.0s): Real Student Daily Time Record & Shift Guardrails
+      function renderAct8(t) {
+        const lt = t - 92.8;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.85));
+        const panP = easeInOutCubic(seg(lt, 1.4, 10.2));
+
+        drawDesktopWindow(shots.studentAttendance, {
+          x: 150,
+          y: lerp(130, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/student/attendance",
+          zoom: lerp(1.0, 1.16, panP),
+          focusX: lerp(0.45, 0.78, panP),
+          focusY: lerp(0.32, 0.24, panP),
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 11.4, 1.7));
+        if (curP > 0) {
+          drawCursor(lerp(1120, 1620, curP), lerp(620, 240, curP), seg(lt, 13.3, 0.55));
+        }
+        if (lt >= 13.55) {
+          drawToast("CSC Form 48 PDF + QR ready!", seg(lt, 13.55, 0.6));
+        }
+        drawPromoHeader("STUDENT PORTAL · ATTENDANCE & CSC FORM 48", C.blue, ["AM/PM Shift Guardrails", "Watermarked Photo Proof", "1-Click PDF Export"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 9 (109.0s - 121.2s): Real Student Narrative Reports
+      function renderAct9(t) {
+        const lt = t - 109.0;
+        drawStudioBackdrop(t);
+        const enterP = easeOutExpo(seg(lt, 0, 0.85));
+        const panP = easeInOutCubic(seg(lt, 1.4, 6.5));
+
+        drawDesktopWindow(shots.studentReports, {
+          x: 150,
+          y: lerp(130, 74, enterP),
+          w: 1620,
+          h: 900,
+          url: "verodtr.vercel.app/student/reports",
+          zoom: lerp(1.0, 1.12, panP),
+          focusX: lerp(0.45, 0.76, panP),
+          focusY: 0.40,
+          alpha: enterP,
+        });
+
+        const curP = easeInOutCubic(seg(lt, 7.8, 1.6));
+        if (curP > 0) {
+          drawCursor(lerp(1050, 1620, curP), lerp(680, 428, curP), seg(lt, 9.6, 0.55));
+        }
+        drawPromoHeader("STUDENT PORTAL · NARRATIVE REPORTS", C.blue, ["Up to 10 Files", "IndexedDB Drafts", "Full-Screen Lightbox"], seg(lt, 0.25, 0.6));
+      }
+
+      // Act 10 (121.2s - 138.0s): Real Mobile Edge-to-Edge PWA + Promotional Finale
+      function renderAct10(t) {
+        const lt = t - 121.2;
+        drawStudioBackdrop(t);
+        const phoneP = easeOutExpo(seg(lt, 0.1, 1.1));
+        const textP = easeOutCubic(seg(lt, 0.7, 0.9));
+
+        drawMobileDevice(
+          shots.studentMobile,
+          lerp(120, 235, phoneP),
+          92,
+          380,
+          815,
+          phoneP
+        );
+
+        ctx.save();
+        ctx.globalAlpha = textP;
+        const rx = 720;
+        drawVeroMark(rx + 60, 275, 118, true);
+        ctx.font = "900 84px Inter, sans-serif";
+        ctx.fillStyle = C.slate950;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText("VeroDTR", rx + 148, 277);
+
+        ctx.font = "800 46px Inter, sans-serif";
+        ctx.fillStyle = C.slate900;
+        ctx.fillText("Verified OJT.", rx, 405);
+        ctx.fillStyle = C.blue;
+        ctx.fillText("Zero Paperwork.", rx, 466);
+
+        ctx.font = "500 22px Inter, sans-serif";
+        ctx.fillStyle = C.slate500;
+        ctx.fillText("Coordinator analytics · Watermarked attendance · CSC Form 48", rx, 540);
+        ctx.fillText("Multi-file narrative reports · Installable edge-to-edge mobile PWA", rx, 576);
+
+        const ctaP = easeOutBack(seg(lt, 1.6, 0.75));
+        if (ctaP > 0) {
+          ctx.save();
+          ctx.translate(rx + 185, 672);
+          ctx.scale(ctaP, ctaP);
+          ctx.shadowColor = "rgba(15, 23, 42, 0.26)";
+          ctx.shadowBlur = 32;
+          ctx.shadowOffsetY = 12;
+          rrect(-185, -34, 370, 68, 34);
+          ctx.fillStyle = C.slate950;
+          ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.font = "700 22px JetBrains Mono, monospace";
+          ctx.fillStyle = "#FFFFFF";
+          ctx.textAlign = "center";
+          ctx.fillText("verodtr.vercel.app", 0, 1);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      const SCENES = [
+        { start: 0, end: 12.5, label: "01 · Opening Hook", render: renderAct1 },
+        { start: 12.5, end: 27.2, label: "02 · VeroDTR Platform", render: renderAct2 },
+        { start: 27.2, end: 39.7, label: "03 · Coordinator Cohorts", render: renderAct3 },
+        { start: 39.7, end: 53.5, label: "04 · Instant Invites", render: renderAct4 },
+        { start: 53.5, end: 67.5, label: "05 · Attendance Monitor", render: renderAct5 },
+        { start: 67.5, end: 79.6, label: "06 · Report Bins", render: renderAct6 },
+        { start: 79.6, end: 92.8, label: "07 · Student Overview", render: renderAct7 },
+        { start: 92.8, end: 109.0, label: "08 · Shift & Form 48", render: renderAct8 },
+        { start: 109.0, end: 121.2, label: "09 · Narrative Reports", render: renderAct9 },
+        { start: 121.2, end: 138.01, label: "10 · Mobile PWA Finale", render: renderAct10 },
+      ];
+
+      function drawFrame(t) {
+        const clamped = Math.max(0, Math.min(DURATION, t));
+        const sc = SCENES.find((s) => clamped >= s.start && clamped < s.end) || SCENES[SCENES.length - 1];
+        sc.render(clamped);
+        drawSubtitleBar(clamped);
+        sceneLabel.textContent = sc.label;
+
+        ctx.fillStyle = "rgba(37, 99, 235, 0.14)";
+        ctx.fillRect(0, H - 5, W, 5);
+        ctx.fillStyle = C.blue;
+        ctx.fillRect(0, H - 5, W * (clamped / DURATION), 5);
+      }
+
+      // =========================================================================
+      // STUDIO AUDIO ENGINE: NEURAL VOICEOVER + AUTO-DUCKED SOUNDTRACK + SFX
+      // =========================================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let musicGain = null;
+      let voGain = null;
+      let mediaDest = null;
+      let lastBeatIdx = -1;
+      let triggeredSfx = new Set();
+      let triggeredVo = new Set();
+      let activeVoNodes = [];
+      const voBuffers = new Map();
+      let voLoadingStarted = false;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 1.0;
+
+          musicGain = audioCtx.createGain();
+          musicGain.gain.value = musicEnabled ? 0.30 : 0;
+
+          voGain = audioCtx.createGain();
+          voGain.gain.value = voiceEnabled ? 1.0 : 0;
+
+          mediaDest = audioCtx.createMediaStreamDestination();
+          musicGain.connect(masterGain);
+          voGain.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
+          masterGain.connect(mediaDest);
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        if (!voLoadingStarted) {
+          voLoadingStarted = true;
+          preloadVoiceovers();
+        }
+      }
+
+      async function preloadVoiceovers() {
+        for (const tr of VO_TRACKS) {
+          try {
+            const res = await fetch(tr.src);
+            if (!res.ok) continue;
+            const ab = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(ab);
+            voBuffers.set(tr.id, decoded);
+          } catch {}
+        }
+      }
+
+      function stopAllVoiceovers() {
+        for (const src of activeVoNodes) {
+          try { src.stop(); } catch {}
+        }
+        activeVoNodes = [];
+      }
+
+      function playTone(freq, dur, type = "sine", vol = 0.12, delay = 0) {
+        if (!audioCtx || !musicEnabled) return;
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(vol, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(g);
+        g.connect(musicGain);
+        osc.start(now);
+        osc.stop(now + dur + 0.04);
+      }
+
+      function playClickSfx() {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(780, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(0.11, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+        osc.connect(g);
+        g.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      const CHORDS = [
+        [261.63, 329.63, 392.0, 493.88],
+        [220.0, 261.63, 329.63, 392.0],
+        [174.61, 220.0, 261.63, 329.63],
+        [196.0, 246.94, 293.66, 392.0],
+      ];
+
+      function updateAudio(t) {
+        if (!audioCtx) return;
+
+        // Smoothly duck background music when voiceover is speaking
+        const speaking = voiceEnabled && VO_TRACKS.some((v) => t >= v.start && t <= v.end);
+        const targetMusicVol = !musicEnabled ? 0 : speaking ? 0.14 : 0.30;
+        musicGain.gain.setTargetAtTime(targetMusicVol, audioCtx.currentTime, 0.18);
+
+        // Trigger neural voiceover clips precisely on cue — ALWAYS stop any prior clip first so voices NEVER merge
+        for (const tr of VO_TRACKS) {
+          if (t >= tr.start && t < tr.start + 0.35 && !triggeredVo.has(tr.id)) {
+            const buf = voBuffers.get(tr.id);
+            if (buf) {
+              stopAllVoiceovers();
+              triggeredVo.add(tr.id);
+              tr.end = tr.start + buf.duration;
+              const src = audioCtx.createBufferSource();
+              src.buffer = buf;
+              src.connect(voGain);
+              src.start(audioCtx.currentTime);
+              activeVoNodes.push(src);
+            }
+          }
+        }
+
+        // Uplifting 118 BPM promotional pulse
+        const beat = Math.floor(t * 2);
+        if (beat !== lastBeatIdx) {
+          lastBeatIdx = beat;
+          const chord = CHORDS[Math.floor(beat / 8) % CHORDS.length];
+          if (beat % 8 === 0) {
+            chord.forEach((f, idx) => playTone(f, 3.6, "triangle", 0.055, idx * 0.03));
+          }
+          if (beat % 2 === 0) {
+            playTone(chord[0] / 2, 0.22, "sine", 0.13);
+          } else {
+            playTone(chord[beat % 4] * 2, 0.16, "sine", 0.038);
+          }
+        }
+
+        // Synced UI click SFX cues aligned with exact act timestamps
+        const sfxCues = [23.7, 37.8, 46.5, 74.5, 90.6, 106.1, 118.6];
+        sfxCues.forEach((at, i) => {
+          const id = "sfx-" + i;
+          if (t >= at && t < at + 0.25 && !triggeredSfx.has(id)) {
+            triggeredSfx.add(id);
+            playClickSfx();
+          }
+        });
+      }
+
+      // =========================================================================
+      // PLAYBACK LOOP & 1-CLICK 1080P WEBM EXPORTER (WITH VOICEOVER BAKED IN)
+      // =========================================================================
+      function fmtTime(sec) {
+        const s = Math.floor(sec);
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+      }
+
+      function syncHud() {
+        timeLabel.textContent = `${fmtTime(currentTime)} / ${fmtTime(DURATION)}`;
+        scrubberFill.style.width = `${(currentTime / DURATION) * 100}%`;
+        btnPlay.textContent = playing ? "Pause" : "Play";
+        if (exporting) {
+          recText.textContent = `RECORDING 1080P · ${fmtTime(currentTime)} / ${fmtTime(DURATION)}`;
+        }
+      }
+
+      function tick(now) {
+        if (playing) {
+          const dt = Math.min(0.05, (now - lastFrameMs) / 1000);
+          lastFrameMs = now;
+          currentTime += dt;
+          if (currentTime >= DURATION) {
+            currentTime = DURATION;
+            playing = false;
+            stopAllVoiceovers();
+            if (exporting && mediaRecorder && mediaRecorder.state === "recording") {
+              mediaRecorder.stop();
+            }
+          }
+          updateAudio(currentTime);
+        }
+        drawFrame(currentTime);
+        syncHud();
+        requestAnimationFrame(tick);
+      }
+
+      async function startPlayback() {
+        ensureAudio();
+        if (voBuffers.size === 0) {
+          await preloadVoiceovers();
+        }
+        if (currentTime >= DURATION - 0.1) {
+          currentTime = 0;
+          lastBeatIdx = -1;
+          triggeredSfx.clear();
+          triggeredVo.clear();
+        }
+        playOverlay.classList.add("hidden");
+        playing = true;
+        lastFrameMs = performance.now();
+      }
+
+      playOverlay.addEventListener("click", startPlayback);
+      btnPlay.addEventListener("click", () => {
+        if (playing) {
+          playing = false;
+          stopAllVoiceovers();
+        } else {
+          startPlayback();
+        }
+      });
+      btnRestart.addEventListener("click", () => {
+        stopAllVoiceovers();
+        currentTime = 0;
+        lastBeatIdx = -1;
+        triggeredSfx.clear();
+        triggeredVo.clear();
+        startPlayback();
+      });
+      btnVoice.addEventListener("click", () => {
+        voiceEnabled = !voiceEnabled;
+        if (voGain) voGain.gain.value = voiceEnabled ? 1.0 : 0;
+        btnVoice.textContent = voiceEnabled ? "Voiceover: ON" : "Voiceover: OFF";
+      });
+      btnMute.addEventListener("click", () => {
+        musicEnabled = !musicEnabled;
+        if (musicGain) musicGain.gain.value = musicEnabled ? 0.30 : 0;
+        btnMute.textContent = musicEnabled ? "Music: ON" : "Music: OFF";
+      });
+      btnCaptions.addEventListener("click", () => {
+        captionsEnabled = !captionsEnabled;
+        btnCaptions.textContent = captionsEnabled ? "Captions: ON" : "Captions: OFF";
+        drawFrame(currentTime);
+      });
+      btnFullscreen.addEventListener("click", () => {
+        if (!document.fullscreenElement) stageWrap.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+      scrubber.addEventListener("click", (e) => {
+        stopAllVoiceovers();
+        const rect = scrubber.getBoundingClientRect();
+        currentTime = clamp01((e.clientX - rect.left) / rect.width) * DURATION;
+        lastBeatIdx = -1;
+        triggeredSfx.clear();
+        triggeredVo.clear();
+        drawFrame(currentTime);
+        syncHud();
+      });
+
+      btnExport.addEventListener("click", async () => {
+        if (exporting) return;
+        ensureAudio();
+        btnExport.disabled = true;
+        btnExport.textContent = "Loading Voiceover...";
+        if (voBuffers.size < VO_TRACKS.length) {
+          await preloadVoiceovers();
+        }
+        stopAllVoiceovers();
+        exporting = true;
+        btnExport.textContent = "Recording 02:00 1080p...";
+        recBadge.classList.add("active");
+
+        const videoStream = canvas.captureStream(60);
+        const tracks = [...videoStream.getVideoTracks()];
+        if (mediaDest) tracks.push(...mediaDest.stream.getAudioTracks());
+        const combined = new MediaStream(tracks);
+        const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+          ? "video/webm;codecs=vp9,opus"
+          : "video/webm";
+
+        recordedChunks = [];
+        mediaRecorder = new MediaRecorder(combined, { mimeType, videoBitsPerSecond: 10_000_000 });
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data.size > 0) recordedChunks.push(ev.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: "video/webm" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "VeroDTR-Promotional-Video-2min-1080p.webm";
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          exporting = false;
+          btnExport.disabled = false;
+          btnExport.textContent = "Export 1080p Video (.webm)";
+          recBadge.classList.remove("active");
+        };
+
+        currentTime = 0;
+        lastBeatIdx = -1;
+        triggeredSfx.clear();
+        triggeredVo.clear();
+        playOverlay.classList.add("hidden");
+        playing = true;
+        lastFrameMs = performance.now();
+        mediaRecorder.start(250);
+      });
+
+      isReady = true;
+      drawFrame(8.4);
+      syncHud();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

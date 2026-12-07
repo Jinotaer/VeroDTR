@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ const registerSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6),
   role: z.enum(["STUDENT", "COORDINATOR"]).default("STUDENT"),
+  coordinatorAccessCode: z.string().max(80).optional(),
   departmentName: z.string().max(120).optional(),
   inviteCode: z.string().max(40).optional(),
   studentNumber: z.string().optional(),
@@ -30,6 +32,38 @@ export async function POST(request: Request) {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
+
+    // Gate Coordinator registration when COORDINATOR_SIGNUP_CODE or COORDINATOR_ALLOWED_DOMAINS is configured
+    if (parsed.data.role === "COORDINATOR") {
+      const requiredCode = (process.env.COORDINATOR_SIGNUP_CODE || "").trim();
+      if (requiredCode) {
+        const provided = (parsed.data.coordinatorAccessCode || "").trim();
+        const a = Buffer.from(provided);
+        const b = Buffer.from(requiredCode);
+        const validCode = a.length === b.length && crypto.timingSafeEqual(a, b);
+        if (!provided || !validCode) {
+          return NextResponse.json(
+            { error: "Invalid Coordinator Access Code. Contact your department administrator." },
+            { status: 403 }
+          );
+        }
+      }
+      const allowedDomainsRaw = (process.env.COORDINATOR_ALLOWED_DOMAINS || "").trim();
+      if (allowedDomainsRaw) {
+        const allowedDomains = allowedDomainsRaw
+          .split(",")
+          .map((d) => d.trim().toLowerCase().replace(/^@/, ""))
+          .filter(Boolean);
+        const emailDomain = email.split("@")[1] || "";
+        if (allowedDomains.length > 0 && !allowedDomains.includes(emailDomain)) {
+          return NextResponse.json(
+            { error: "Coordinator accounts require an authorized institutional email domain." },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) {
       return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
